@@ -19,9 +19,11 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
         // Simulator and unsigned builds often cannot register; the app still works in-session.
     }
 
-    func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> WKBackgroundFetchResult {
+    nonisolated func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> WKBackgroundFetchResult {
+        let clipId = userInfo["clipId"] as? String
+        let fromUserId = userInfo["fromUserId"] as? String ?? ""
         await MainActor.run {
-            AppDelegate.model?.handlePush(userInfo)
+            AppDelegate.model?.handlePush(clipId: clipId, fromUserId: fromUserId)
         }
         return .newData
     }
@@ -30,8 +32,11 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
+        let userInfo = notification.request.content.userInfo
+        let clipId = userInfo["clipId"] as? String
+        let fromUserId = userInfo["fromUserId"] as? String ?? ""
         await MainActor.run {
-            AppDelegate.model?.handlePush(notification.request.content.userInfo)
+            AppDelegate.model?.handlePush(clipId: clipId, fromUserId: fromUserId)
         }
         return [.banner, .sound]
     }
@@ -40,8 +45,11 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        let userInfo = response.notification.request.content.userInfo
+        let clipId = userInfo["clipId"] as? String
+        let fromUserId = userInfo["fromUserId"] as? String ?? ""
         await MainActor.run {
-            AppDelegate.model?.handlePush(response.notification.request.content.userInfo)
+            AppDelegate.model?.handlePush(clipId: clipId, fromUserId: fromUserId)
         }
     }
 }

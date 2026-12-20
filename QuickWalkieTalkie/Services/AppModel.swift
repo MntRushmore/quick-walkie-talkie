@@ -227,13 +227,13 @@ final class AppModel: ObservableObject {
         try? await api.registerPushToken(token)
     }
 
-    func handlePush(_ userInfo: [AnyHashable: Any]) {
+    func handlePush(clipId: String?, fromUserId: String) {
         Haptics.invite()
         Task { await refreshAll() }
-        if let clipId = userInfo["clipId"] as? String {
+        if let clipId {
             pendingClipToPlay = inbox.first(where: { $0.id == clipId }) ?? VoiceClip(
                 id: clipId,
-                fromUserId: userInfo["fromUserId"] as? String ?? "",
+                fromUserId: fromUserId,
                 toUserId: user?.id ?? "",
                 mime: "audio/mp4",
                 durationMs: 0,

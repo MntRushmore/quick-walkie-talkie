@@ -98,12 +98,15 @@ final class APIClient {
     }
 
     func uploadClip(toUserId: String, audio: Data, durationMs: Int) async throws {
-        let _: ClipWrap = try await post("/clips", body: [
-            "toUserId": toUserId,
-            "audio": audio.base64EncodedString(),
-            "mime": "audio/mp4",
-            "durationMs": durationMs,
-        ])
+        let _: ClipWrap = try await post(
+            "/clips",
+            body: ClipUploadRequest(
+                toUserId: toUserId,
+                audio: audio.base64EncodedString(),
+                mime: "audio/mp4",
+                durationMs: durationMs
+            )
+        )
     }
 
     func inbox() async throws -> [VoiceClip] {
@@ -173,6 +176,12 @@ struct ContactList: Codable { let contacts: [Contact] }
 struct InviteWrap: Codable { let invite: Invite }
 struct ClipList: Codable { let clips: [VoiceClip] }
 struct ClipWrap: Codable { let clip: VoiceClip }
+struct ClipUploadRequest: Encodable {
+    let toUserId: String
+    let audio: String
+    let mime: String
+    let durationMs: Int
+}
 struct LookupResponse: Codable {
     let phone: String
     let registered: Bool
