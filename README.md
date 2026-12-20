@@ -4,7 +4,8 @@ Standalone Apple Watch walkie-talkie (watchOS 10+) plus a lightweight realtime b
 
 - Watch-only app: `WKWatchOnly = true`, no iPhone companion required
 - Display name: **Quick Walkie Talkie**
-- Bundle ID: `com.rushilchopra.quickwalkietalkie`
+- App Store bundle ID: `com.rushilchopra.quickwalkietalkie`
+- Watch app bundle ID: `com.rushilchopra.quickwalkietalkie.watchkitapp`
 - Apple Developer Team ID: `SG4YJW2K5Z`
 - App Store Connect Apple ID: `6849696694`
 - Free App Store distribution
@@ -53,7 +54,7 @@ Production SMS needs:
 - `TWILIO_AUTH_TOKEN`
 - `TWILIO_FROM_NUMBER`
 
-APNs is optional in development and no-ops when unset. For wrist notifications set `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`, and `APNS_KEY_P8`.
+APNs is optional in development and no-ops when unset. For wrist notifications set `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC` (defaults to `com.rushilchopra.quickwalkietalkie.watchkitapp`), and `APNS_KEY_P8`. Sign in with Apple accepts both the App Store container ID and the Watch app ID.
 
 ### Deploy to Render
 
@@ -73,11 +74,10 @@ Replace `support@quickwalkietalkie.app` on the Support page with your real suppo
 ## Open the Watch app in Xcode
 
 1. On a Mac, open `QuickWalkieTalkie.xcodeproj`.
-2. Select the **QuickWalkieTalkie** target.
-3. Confirm automatic signing, Team `SG4YJW2K5Z`, and bundle ID `com.rushilchopra.quickwalkietalkie`.
-4. Enable **Sign in with Apple** and **Push Notifications** for that App ID in the Apple Developer portal.
-5. Choose an Apple Watch Simulator or a paired physical Apple Watch.
-6. Run.
+2. Run the **QuickWalkieTalkie Watch App** scheme on an Apple Watch Simulator or a paired physical Apple Watch.
+3. Confirm automatic signing and Team `SG4YJW2K5Z`. The Watch target uses `com.rushilchopra.quickwalkietalkie.watchkitapp`. The zero-code iOS container `QuickWalkieTalkie` uses `com.rushilchopra.quickwalkietalkie`.
+4. Enable **Sign in with Apple** and **Push Notifications** for the Watch App ID in the Apple Developer portal. Register the container App ID as well.
+5. Archive for App Store Connect with the **QuickWalkieTalkieAppStore** scheme and destination `generic/platform=iOS`. The container embeds the Watch app and still publishes as a Watch-only app.
 
 To regenerate the project:
 
@@ -107,7 +107,7 @@ If XcodeGen is installed, the script uses `project.yml`. Otherwise it writes `Qu
 
 ## App Store checklist
 
-- [ ] Apple Developer Watch App ID `com.rushilchopra.quickwalkietalkie`, Team `SG4YJW2K5Z`, App Store Connect Apple ID `6849696694`
+- [ ] Apple Developer App IDs `com.rushilchopra.quickwalkietalkie` and `com.rushilchopra.quickwalkietalkie.watchkitapp`, Team `SG4YJW2K5Z`, App Store Connect Apple ID `6849696694`
 - [ ] Sign in with Apple capability
 - [ ] Push Notifications capability; set `aps-environment` to `production` in `QuickWalkieTalkie.entitlements` before Archive
 - [ ] Microphone and Contacts usage strings already in `Info.plist`
@@ -121,7 +121,7 @@ If XcodeGen is installed, the script uses `project.yml`. Otherwise it writes `Qu
 - [ ] Review notes: Sign in with Apple works on Watch; phone OTP uses SMS. For review, set `REVIEW_PHONE` and `REVIEW_OTP` on the server and put those credentials in App Review notes
 - [ ] Account deletion is in Settings (Guideline 5.1.1(v))
 - [ ] Remove / Block controls are on contacts
-- [ ] Archive the watch target and upload with Xcode or Transporter. Automatic signing is enabled for Team `SG4YJW2K5Z`.
+- [ ] Archive scheme `QuickWalkieTalkieAppStore` for `generic/platform=iOS`, then export with `method` `app-store-connect`. Automatic signing is enabled for Team `SG4YJW2K5Z`.
 
 ## Tests
 

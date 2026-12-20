@@ -1,3 +1,10 @@
+export const DEFAULT_APPLE_CLIENT_IDS = [
+  "com.rushilchopra.quickwalkietalkie",
+  "com.rushilchopra.quickwalkietalkie.watchkitapp",
+] as const;
+
+export const DEFAULT_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie.watchkitapp";
+
 export type AppConfig = {
   port: number;
   host: string;
@@ -6,6 +13,7 @@ export type AppConfig = {
   jwtSecret: string;
   otpPepper: string;
   appleClientId: string;
+  appleClientIds: string[];
   appleAuthMode: "apple" | "test";
   appleTestSecret: string;
   devOtp: boolean;
@@ -16,11 +24,23 @@ export type AppConfig = {
   apnsKeyId: string;
   apnsTeamId: string;
   apnsBundleId: string;
+  apnsTopic: string;
   apnsKeyP8: string;
   apnsProduction: boolean;
   reviewPhone: string;
   reviewOtp: string;
 };
+
+function splitIds(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function uniqueIds(values: string[]): string[] {
+  return [...new Set(values)];
+}
 
 function env(name: string, fallback = ""): string {
   return process.env[name]?.trim() || fallback;
@@ -40,7 +60,8 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     clipsDir: overrides.clipsDir ?? env("WALKIE_CLIPS_DIR", "data/clips"),
     jwtSecret: overrides.jwtSecret ?? env("JWT_SECRET", "quickwalkietalkie-dev-jwt-secret-change-me"),
     otpPepper: overrides.otpPepper ?? env("OTP_PEPPER", "quickwalkietalkie-dev-otp-pepper"),
-    appleClientId: overrides.appleClientId ?? env("APPLE_CLIENT_ID", "com.rushilchopra.quickwalkietalkie"),
+    appleClientId: overrides.appleClientId ?? env("APPLE_CLIENT_ID", DEFAULT_APPLE_CLIENT_IDS[0]),
+    appleClientIds: [],
     appleAuthMode: overrides.appleAuthMode ?? (env("APPLE_AUTH_MODE", "apple") === "test" ? "test" : "apple"),
     appleTestSecret: overrides.appleTestSecret ?? env("APPLE_TEST_SECRET", "quickwalkietalkie-apple-test-secret"),
     devOtp: overrides.devOtp ?? (env("DEV_OTP") === "1" || (!smsConfigured && nodeEnv !== "production")),
@@ -50,12 +71,24 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     twilioFromNumber,
     apnsKeyId: overrides.apnsKeyId ?? env("APNS_KEY_ID"),
     apnsTeamId: overrides.apnsTeamId ?? env("APNS_TEAM_ID", "SG4YJW2K5Z"),
-    apnsBundleId: overrides.apnsBundleId ?? env("APNS_BUNDLE_ID", "com.rushilchopra.quickwalkietalkie"),
+    apnsBundleId: overrides.apnsBundleId ?? env("APNS_BUNDLE_ID", DEFAULT_APNS_TOPIC),
+    apnsTopic: overrides.apnsTopic ?? (env("APNS_TOPIC") || DEFAULT_APNS_TOPIC),
     apnsKeyP8: overrides.apnsKeyP8 ?? env("APNS_KEY_P8"),
     apnsProduction: overrides.apnsProduction ?? env("APNS_PRODUCTION") === "1",
     reviewPhone: overrides.reviewPhone ?? env("REVIEW_PHONE"),
     reviewOtp: overrides.reviewOtp ?? env("REVIEW_OTP"),
   };
+
+  config.appleClientIds = uniqueIds([
+    ...(overrides.appleClientIds ?? []),
+    ...splitIds(env("APPLE_CLIENT_IDS")),
+    ...splitIds(overrides.appleClientId ?? ""),
+    ...splitIds(env("APPLE_CLIENT_ID")),
+    ...DEFAULT_APPLE_CLIENT_IDS,
+  ]);
+  if (!config.appleClientIds.includes(config.appleClientId)) {
+    config.appleClientIds.unshift(config.appleClientId);
+  }
 
   return config;
 }
@@ -65,5 +98,5 @@ export function smsEnabled(config: AppConfig): boolean {
 }
 
 export function apnsEnabled(config: AppConfig): boolean {
-  return Boolean(config.apnsKeyId && config.apnsTeamId && config.apnsBundleId && config.apnsKeyP8);
+  return Boolean(config.apnsKeyId && config.apnsTeamId && config.apnsTopic && config.apnsKeyP8);
 }

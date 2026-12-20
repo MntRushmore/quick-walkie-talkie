@@ -53,12 +53,12 @@ export async function signInPhone(baseUrl: string, phone: string): Promise<{ tok
   return body;
 }
 
-export async function appleToken(sub: string): Promise<string> {
+export async function appleToken(sub: string, audience = "com.rushilchopra.quickwalkietalkie"): Promise<string> {
   const secret = new TextEncoder().encode("test-apple-secret");
   return new SignJWT({ sub })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer("https://appleid.apple.com")
-    .setAudience("com.rushilchopra.quickwalkietalkie")
+    .setAudience(audience)
     .setExpirationTime("10m")
     .sign(secret);
 }

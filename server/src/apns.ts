@@ -71,7 +71,7 @@ function sendOne(config: AppConfig, jwt: string, deviceToken: string, payload: P
       ":method": "POST",
       ":path": `/3/device/${deviceToken}`,
       authorization: `bearer ${jwt}`,
-      "apns-topic": config.apnsBundleId,
+      "apns-topic": config.apnsTopic,
       "apns-push-type": "alert",
       "apns-priority": "10",
       "content-type": "application/json",

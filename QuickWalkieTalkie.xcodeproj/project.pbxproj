@@ -30,7 +30,32 @@
 		6EEED68A8E160681B3FF2EEB /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1356929CBED8BA2BA5BF64DD /* TalkView.swift */; };
 		270B53FEDD0E9E381315F6FF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */; };
 		BD5F09F672859E0CAE175847 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */; };
+		7395CD3B076723358C708BE0 /* QuickWalkieTalkie Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		FB3FFD61B7D6B9712B621E64 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0E8A3AD980EC179856012B7E;
+			remoteInfo = "QuickWalkieTalkie Watch App";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		2F933BA841895383DA49EE9D /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				7395CD3B076723358C708BE0 /* QuickWalkieTalkie Watch App.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		537B91067A81F5EA9D0A5916 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -58,7 +83,8 @@
 		172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		07B3990B1DA6867D982FBA35 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		804A5420486C8F4576CF0A6E /* QuickWalkieTalkie.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuickWalkieTalkie.entitlements; sourceTree = "<group>"; };
-		38A007151ABE87CC01A5B6E9 /* Quick Walkie Talkie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Quick Walkie Talkie.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "QuickWalkieTalkie Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		159975206AF86F3552D94D22 /* QuickWalkieTalkie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickWalkieTalkie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -83,7 +109,8 @@
 		00C45FD35CB0F9C5F764F070 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				38A007151ABE87CC01A5B6E9 /* Quick Walkie Talkie.app */,
+				159975206AF86F3552D94D22 /* QuickWalkieTalkie.app */,
+				ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -147,9 +174,25 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		0E8A3AD980EC179856012B7E /* QuickWalkieTalkie */ = {
+		293DE64CB70106D2A4B0A8EB /* QuickWalkieTalkie */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = CA4F39FAAB29E3FDC0219096 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
+			buildConfigurationList = 4C99F914BD84B7D05842E222 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
+			buildPhases = (
+				2F933BA841895383DA49EE9D /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4D6FC66A63FC28E93730BC03 /* PBXTargetDependency */,
+			);
+			name = QuickWalkieTalkie;
+			productName = QuickWalkieTalkie;
+			productReference = 159975206AF86F3552D94D22 /* QuickWalkieTalkie.app */;
+			productType = "com.apple.product-type.application.watchapp2-container";
+		};
+		0E8A3AD980EC179856012B7E /* QuickWalkieTalkie Watch App */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CA4F39FAAB29E3FDC0219096 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */;
 			buildPhases = (
 				BCE16DD0260827ECF338C787 /* Sources */,
 				7561BFB015D8F536760CB671 /* Frameworks */,
@@ -159,9 +202,9 @@
 			);
 			dependencies = (
 			);
-			name = QuickWalkieTalkie;
-			productName = "Quick Walkie Talkie";
-			productReference = 38A007151ABE87CC01A5B6E9 /* Quick Walkie Talkie.app */;
+			name = "QuickWalkieTalkie Watch App";
+			productName = "QuickWalkieTalkie Watch App";
+			productReference = ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -174,6 +217,9 @@
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
+					293DE64CB70106D2A4B0A8EB = {
+						CreatedOnToolsVersion = 15.0;
+					};
 					0E8A3AD980EC179856012B7E = {
 						CreatedOnToolsVersion = 15.0;
 					};
@@ -192,7 +238,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				0E8A3AD980EC179856012B7E /* QuickWalkieTalkie */,
+				293DE64CB70106D2A4B0A8EB /* QuickWalkieTalkie */,
+				0E8A3AD980EC179856012B7E /* QuickWalkieTalkie Watch App */,
 			);
 		};
 /* End PBXProject section */
@@ -240,6 +287,14 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		4D6FC66A63FC28E93730BC03 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0E8A3AD980EC179856012B7E /* QuickWalkieTalkie Watch App */;
+			targetProxy = FB3FFD61B7D6B9712B621E64 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
 		62C0502E9DD2F4A0E153A290 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -250,10 +305,11 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_TESTABILITY = YES;
 				GCC_DYNAMIC_NO_PIC = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				SDKROOT = watchos;
+				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -269,10 +325,51 @@
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				SDKROOT = watchos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 5.0;
 				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		BF9C8707D6FEB96539452C0A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SG4YJW2K5Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
+				PRODUCT_NAME = QuickWalkieTalkie;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F9A841E7B88E24A0B73E8587 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SG4YJW2K5Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
+				PRODUCT_NAME = QuickWalkieTalkie;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = NO;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -292,10 +389,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
-				PRODUCT_NAME = "Quick Walkie Talkie";
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie.watchkitapp;
+				PRODUCT_NAME = "QuickWalkieTalkie Watch App";
 				SDKROOT = watchos;
-				SKIP_INSTALL = NO;
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
@@ -319,10 +416,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
-				PRODUCT_NAME = "Quick Walkie Talkie";
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie.watchkitapp;
+				PRODUCT_NAME = "QuickWalkieTalkie Watch App";
 				SDKROOT = watchos;
-				SKIP_INSTALL = NO;
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
@@ -342,7 +439,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		CA4F39FAAB29E3FDC0219096 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {
+		4C99F914BD84B7D05842E222 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BF9C8707D6FEB96539452C0A /* Debug */,
+				F9A841E7B88E24A0B73E8587 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CA4F39FAAB29E3FDC0219096 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				33F0C6CCEF74F8BF16BB4617 /* Debug */,
