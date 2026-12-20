@@ -1,0 +1,299 @@
+import Combine
+import Foundation
+import UserNotifications
+import WatchKit
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var user: UserProfile?
+    @Published var contacts: [Contact] = []
+    @Published var incomingInvites: [Invite] = []
+    @Published var outgoingInvites: [Invite] = []
+    @Published var inbox: [VoiceClip] = []
+    @Published var blocked: [BlockedPerson] = []
+    @Published var errorMessage: String?
+    @Published var statusMessage: String?
+    @Published var isBusy = false
+    @Published var incomingFrom: String?
+    @Published var pendingClipToPlay: VoiceClip?
+
+    let api = APIClient()
+    let audio = AudioService()
+    let realtime = RealtimeClient()
+    private var cancellables = Set<AnyCancellable>()
+
+    var isSignedIn: Bool { api.token != nil && user != nil }
+
+    init() {
+        realtime.onEvent = { [weak self] event in
+            self?.handleRealtime(event)
+        }
+        audio.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }.store(in: &cancellables)
+        if let token = KeychainStore.loadToken() {
+            api.token = token
+            Task { await restoreSession() }
+        }
+    }
+
+    func restoreSession() async {
+        do {
+            user = try await api.me()
+            await refreshAll()
+            connectRealtime()
+            requestPush()
+        } catch {
+            signOutLocal()
+        }
+    }
+
+    func completeSignIn(_ response: AuthResponse) async {
+        api.token = response.token
+        KeychainStore.saveToken(response.token)
+        user = response.user
+        await refreshAll()
+        connectRealtime()
+        requestPush()
+        Haptics.success()
+    }
+
+    func refreshAll() async {
+        guard api.token != nil else { return }
+        do {
+            async let contactsTask = api.contacts()
+            async let invitesTask = api.invites()
+            async let inboxTask = api.inbox()
+            contacts = try await contactsTask
+            let invites = try await invitesTask
+            incomingInvites = invites.incoming
+            outgoingInvites = invites.outgoing
+            inbox = try await inboxTask
+        } catch APIClientError.unauthorized {
+            signOutLocal()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func sendInvite(phone: String) async -> Bool {
+        guard let e164 = PhoneNumber.toE164(phone) else {
+            errorMessage = "Enter a valid phone number."
+            return false
+        }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await api.sendInvite(phone: e164)
+            await refreshAll()
+            Haptics.success()
+            statusMessage = "Invite sent"
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            Haptics.failure()
+            return false
+        }
+    }
+
+    func accept(_ invite: Invite) async {
+        do {
+            try await api.acceptInvite(id: invite.id)
+            Haptics.success()
+            await refreshAll()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func decline(_ invite: Invite) async {
+        do {
+            try await api.declineInvite(id: invite.id)
+            await refreshAll()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func remove(_ contact: Contact) async {
+        do {
+            try await api.removeContact(id: contact.id)
+            await refreshAll()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func block(_ contact: Contact) async {
+        do {
+            try await api.blockContact(id: contact.id)
+            Haptics.success()
+            await refreshAll()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadBlocks() async {
+        do {
+            blocked = try await api.blocks()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func unblock(_ person: BlockedPerson) async {
+        guard let id = person.userId else { return }
+        do {
+            try await api.unblock(id: id)
+            await loadBlocks()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func signOut() async {
+        try? await api.logout()
+        signOutLocal()
+    }
+
+    func deleteAccount() async {
+        do {
+            try await api.deleteAccount()
+            signOutLocal()
+            Haptics.success()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func registerPushToken(_ token: String) async {
+        guard api.token != nil else { return }
+        try? await api.registerPushToken(token)
+    }
+
+    func handlePush(_ userInfo: [AnyHashable: Any]) {
+        Haptics.invite()
+        Task { await refreshAll() }
+        if let clipId = userInfo["clipId"] as? String {
+            pendingClipToPlay = inbox.first(where: { $0.id == clipId }) ?? VoiceClip(
+                id: clipId,
+                fromUserId: userInfo["fromUserId"] as? String ?? "",
+                toUserId: user?.id ?? "",
+                mime: "audio/mp4",
+                durationMs: 0,
+                createdAt: 0,
+                expiresAt: 0
+            )
+        }
+    }
+
+    func playClip(_ clip: VoiceClip) async {
+        do {
+            let data = try await api.downloadClip(id: clip.id)
+            try audio.play(data)
+            try await api.markPlayed(id: clip.id)
+            pendingClipToPlay = nil
+            await refreshAll()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func startTalk(to contact: Contact) async {
+        errorMessage = nil
+        let allowed = await audio.requestPermission()
+        guard allowed else {
+            errorMessage = "Microphone access is required to talk."
+            return
+        }
+        do {
+            try audio.startRecording()
+            Haptics.press()
+            if contact.id != Contact.echo.id {
+                realtime.send(["type": "talk_start", "toUserId": contact.id])
+            }
+        } catch {
+            errorMessage = "Could not start recording."
+        }
+    }
+
+    func finishTalk(to contact: Contact) async {
+        guard let recorded = audio.stopRecording() else { return }
+        Haptics.release()
+        if contact.id == Contact.echo.id {
+            try? audio.play(recorded.data)
+            return
+        }
+        realtime.send([
+            "type": "talk_end",
+            "toUserId": contact.id,
+            "durationMs": recorded.durationMs,
+            "mime": "audio/mp4",
+            "audio": recorded.data.base64EncodedString(),
+        ])
+        do {
+            try await api.uploadClip(toUserId: contact.id, audio: recorded.data, durationMs: recorded.durationMs)
+        } catch {
+            // Live relay may already have delivered the clip; keep the UI quiet unless both paths fail later.
+        }
+    }
+
+    private func connectRealtime() {
+        guard let token = api.token else { return }
+        realtime.connect(token: token)
+    }
+
+    private func requestPush() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            DispatchQueue.main.async {
+                WKApplication.shared().registerForRemoteNotifications()
+            }
+        }
+    }
+
+    private func handleRealtime(_ event: [String: Any]) {
+        let type = event["type"] as? String ?? ""
+        switch type {
+        case "presence":
+            if let userId = event["userId"] as? String, let online = event["online"] as? Bool {
+                contacts = contacts.map { contact in
+                    var copy = contact
+                    if copy.id == userId { copy.online = online }
+                    return copy
+                }
+            }
+        case "invite", "invite_accepted":
+            Haptics.invite()
+            Task { await refreshAll() }
+        case "incoming_start":
+            incomingFrom = event["fromName"] as? String ?? "Friend"
+            Haptics.incoming()
+        case "incoming_end":
+            incomingFrom = nil
+            if let audio = event["audio"] as? String, let data = Data(base64Encoded: audio) {
+                try? self.audio.play(data)
+                Haptics.incoming()
+            } else if let clipId = event["clipId"] as? String {
+                Task { await playClip(VoiceClip(id: clipId, fromUserId: "", toUserId: "", mime: "audio/mp4", durationMs: 0, createdAt: 0, expiresAt: 0)) }
+            }
+        case "clip_ready":
+            Haptics.incoming()
+            Task { await refreshAll() }
+        default:
+            break
+        }
+    }
+
+    private func signOutLocal() {
+        realtime.disconnect()
+        KeychainStore.clear()
+        api.token = nil
+        user = nil
+        contacts = []
+        incomingInvites = []
+        outgoingInvites = []
+        inbox = []
+    }
+}

@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: quick-walkie-talkie
+    runtime: node
+    plan: 0.5c-512mb
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    disk:
+      name: quick-walkie-talkie-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: APPLE_CLIENT_ID
+        value: com.quickwalkietalkie.watch
+      - key: APNS_BUNDLE_ID
+        value: com.quickwalkietalkie.watch
+      - key: WALKIE_DB_PATH
+        value: /var/data/quickwalkietalkie.sqlite
+      - key: WALKIE_CLIPS_DIR
+        value: /var/data/clips
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: APNS_KEY_ID
+        sync: false
+      - key: APNS_TEAM_ID
+        sync: false
+      - key: APNS_KEY_P8
+        sync: false
+      - key: APNS_PRODUCTION
+        value: "1"
+      - key: REVIEW_PHONE
+        sync: false
+      - key: REVIEW_OTP
+        sync: false
