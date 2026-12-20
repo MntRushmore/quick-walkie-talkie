@@ -16,7 +16,7 @@ export async function verifyAppleIdentityToken(
     const secret = new TextEncoder().encode(config.appleTestSecret);
     const { payload } = await jwtVerify(identityToken, secret, {
       algorithms: ["HS256"],
-      audience: config.appleClientId,
+      audience: config.appleClientIds,
       issuer: "https://appleid.apple.com",
     });
     return identityFromPayload(payload);
@@ -24,7 +24,7 @@ export async function verifyAppleIdentityToken(
 
   const { payload } = await jwtVerify(identityToken, appleJwks, {
     algorithms: ["RS256"],
-    audience: config.appleClientId,
+    audience: config.appleClientIds,
     issuer: "https://appleid.apple.com",
   });
   return identityFromPayload(payload);

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Generate QuickWalkieTalkie.xcodeproj for the standalone watchOS app."""
+"""Generate QuickWalkieTalkie.xcodeproj.
+
+The App Store archive is an iOS watchapp2-container named QuickWalkieTalkie.
+The watchOS app target is QuickWalkieTalkie Watch App and is embedded in Watch/.
+"""
 
 from __future__ import annotations
 
@@ -17,6 +21,86 @@ def xid(name: str) -> str:
 
 def collect_sources() -> list[Path]:
     return sorted(APP.rglob("*.swift"))
+
+
+def scheme_xml(blueprint_id: str, buildable_name: str, blueprint_name: str) -> str:
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<Scheme
+   LastUpgradeVersion = "1500"
+   version = "1.7">
+   <BuildAction
+      parallelizeBuildables = "YES"
+      buildImplicitDependencies = "YES">
+      <BuildActionEntries>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{blueprint_id}"
+               BuildableName = "{buildable_name}"
+               BlueprintName = "{blueprint_name}"
+               ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      shouldUseLaunchSchemeArgsEnv = "YES">
+   </TestAction>
+   <LaunchAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      launchStyle = "0"
+      useCustomWorkingDirectory = "NO"
+      ignoresPersistentStateOnLaunch = "NO"
+      debugDocumentVersioning = "YES"
+      debugServiceExtension = "internal"
+      allowLocationSimulation = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "{blueprint_id}"
+            BuildableName = "{buildable_name}"
+            BlueprintName = "{blueprint_name}"
+            ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </LaunchAction>
+   <ProfileAction
+      buildConfiguration = "Release"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      savedToolIdentifier = ""
+      useCustomWorkingDirectory = "NO"
+      debugDocumentVersioning = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "{blueprint_id}"
+            BuildableName = "{buildable_name}"
+            BlueprintName = "{blueprint_name}"
+            ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </ProfileAction>
+   <AnalyzeAction
+      buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction
+      buildConfiguration = "Release"
+      revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
+</Scheme>
+"""
 
 
 def main() -> None:
@@ -57,7 +141,6 @@ def main() -> None:
         (APP / "Info.plist", "text.plist.xml"),
         (APP / "QuickWalkieTalkie.entitlements", "text.plist.entitlements"),
     ]
-    extra_refs = []
     extra_children = []
     for path, ftype in extras:
         rel = path.relative_to(ROOT).as_posix()
@@ -65,15 +148,23 @@ def main() -> None:
         file_refs.append(
             f'\t\t{ref} /* {path.name} */ = {{isa = PBXFileReference; lastKnownFileType = {ftype}; path = {path.name}; sourceTree = "<group>"; }};'
         )
-        extra_refs.append(ref)
         extra_children.append((path, ref))
 
-    product_ref = xid("product")
+    watch_product_ref = xid("product:watch")
+    container_product_ref = xid("product:container")
     file_refs.append(
-        f'\t\t{product_ref} /* Quick Walkie Talkie.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Quick Walkie Talkie.app"; sourceTree = BUILT_PRODUCTS_DIR; }};'
+        f'\t\t{watch_product_ref} /* QuickWalkieTalkie Watch App.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "QuickWalkieTalkie Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; }};'
+    )
+    file_refs.append(
+        f"\t\t{container_product_ref} /* QuickWalkieTalkie.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickWalkieTalkie.app; sourceTree = BUILT_PRODUCTS_DIR; }};"
+    )
+    embed_build = xid("embed:watch")
+    embed_build_line = (
+        f"\t\t{embed_build} /* QuickWalkieTalkie Watch App.app in Embed Watch Content */ = "
+        f"{{isa = PBXBuildFile; fileRef = {watch_product_ref} /* QuickWalkieTalkie Watch App.app */; "
+        f"settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }}; }};"
     )
 
-    # Groups by folder
     groups: dict[str, list[str]] = {".": []}
     for path, ref in source_children + resource_children + extra_children:
         folder = path.parent.relative_to(APP).as_posix()
@@ -106,17 +197,24 @@ def main() -> None:
     app_group = xid("group:app")
     products_group = xid("group:products")
     main_group = xid("group:main")
-    target = xid("target")
+    watch_target = xid("target")
+    container_target = xid("target:container")
     project = xid("project")
     sources_phase = xid("sources")
     resources_phase = xid("resources")
     frameworks_phase = xid("frameworks")
+    embed_phase = xid("embed:phase")
+    target_dep = xid("dep:watch")
+    container_proxy = xid("proxy:watch")
     config_list_proj = xid("cfglist:proj")
-    config_list_tgt = xid("cfglist:tgt")
+    config_list_watch = xid("cfglist:tgt")
+    config_list_container = xid("cfglist:container")
     debug_proj = xid("cfg:proj:debug")
     release_proj = xid("cfg:proj:release")
-    debug_tgt = xid("cfg:tgt:debug")
-    release_tgt = xid("cfg:tgt:release")
+    debug_watch = xid("cfg:tgt:debug")
+    release_watch = xid("cfg:tgt:release")
+    debug_container = xid("cfg:container:debug")
+    release_container = xid("cfg:container:release")
 
     source_build_ids = "\n".join(
         f"\t\t\t\t{xid(f'build:{path.relative_to(ROOT).as_posix()}')} /* {path.name} in Sources */," for path in sources
@@ -135,7 +233,32 @@ def main() -> None:
 
 /* Begin PBXBuildFile section */
 {chr(10).join(build_files_src + build_files_res)}
+{embed_build_line}
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		{container_proxy} /* PBXContainerItemProxy */ = {{
+			isa = PBXContainerItemProxy;
+			containerPortal = {project} /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = {watch_target};
+			remoteInfo = "QuickWalkieTalkie Watch App";
+		}};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		{embed_phase} /* Embed Watch Content */ = {{
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				{embed_build} /* QuickWalkieTalkie Watch App.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		}};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 {chr(10).join(file_refs)}
@@ -163,7 +286,8 @@ def main() -> None:
 		{products_group} /* Products */ = {{
 			isa = PBXGroup;
 			children = (
-				{product_ref} /* Quick Walkie Talkie.app */,
+				{container_product_ref} /* QuickWalkieTalkie.app */,
+				{watch_product_ref} /* QuickWalkieTalkie Watch App.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -180,9 +304,25 @@ def main() -> None:
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		{target} /* QuickWalkieTalkie */ = {{
+		{container_target} /* QuickWalkieTalkie */ = {{
 			isa = PBXNativeTarget;
-			buildConfigurationList = {config_list_tgt} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
+			buildConfigurationList = {config_list_container} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
+			buildPhases = (
+				{embed_phase} /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				{target_dep} /* PBXTargetDependency */,
+			);
+			name = QuickWalkieTalkie;
+			productName = QuickWalkieTalkie;
+			productReference = {container_product_ref} /* QuickWalkieTalkie.app */;
+			productType = "com.apple.product-type.application.watchapp2-container";
+		}};
+		{watch_target} /* QuickWalkieTalkie Watch App */ = {{
+			isa = PBXNativeTarget;
+			buildConfigurationList = {config_list_watch} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */;
 			buildPhases = (
 				{sources_phase} /* Sources */,
 				{frameworks_phase} /* Frameworks */,
@@ -192,9 +332,9 @@ def main() -> None:
 			);
 			dependencies = (
 			);
-			name = QuickWalkieTalkie;
-			productName = "Quick Walkie Talkie";
-			productReference = {product_ref} /* Quick Walkie Talkie.app */;
+			name = "QuickWalkieTalkie Watch App";
+			productName = "QuickWalkieTalkie Watch App";
+			productReference = {watch_product_ref} /* QuickWalkieTalkie Watch App.app */;
 			productType = "com.apple.product-type.application";
 		}};
 /* End PBXNativeTarget section */
@@ -207,7 +347,10 @@ def main() -> None:
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {{
-					{target} = {{
+					{container_target} = {{
+						CreatedOnToolsVersion = 15.0;
+					}};
+					{watch_target} = {{
 						CreatedOnToolsVersion = 15.0;
 					}};
 				}};
@@ -225,7 +368,8 @@ def main() -> None:
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				{target} /* QuickWalkieTalkie */,
+				{container_target} /* QuickWalkieTalkie */,
+				{watch_target} /* QuickWalkieTalkie Watch App */,
 			);
 		}};
 /* End PBXProject section */
@@ -252,6 +396,14 @@ def main() -> None:
 		}};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		{target_dep} /* PBXTargetDependency */ = {{
+			isa = PBXTargetDependency;
+			target = {watch_target} /* QuickWalkieTalkie Watch App */;
+			targetProxy = {container_proxy} /* PBXContainerItemProxy */;
+		}};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
 		{debug_proj} /* Debug */ = {{
 			isa = XCBuildConfiguration;
@@ -262,10 +414,11 @@ def main() -> None:
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_TESTABILITY = YES;
 				GCC_DYNAMIC_NO_PIC = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				SDKROOT = watchos;
+				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -281,20 +434,61 @@ def main() -> None:
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				SDKROOT = watchos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 5.0;
 				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			}};
 			name = Release;
 		}};
-		{debug_tgt} /* Debug */ = {{
+		{debug_container} /* Debug */ = {{
+			isa = XCBuildConfiguration;
+			buildSettings = {{
+				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SG4YJW2K5Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
+				PRODUCT_NAME = QuickWalkieTalkie;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			}};
+			name = Debug;
+		}};
+		{release_container} /* Release */ = {{
+			isa = XCBuildConfiguration;
+			buildSettings = {{
+				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SG4YJW2K5Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
+				PRODUCT_NAME = QuickWalkieTalkie;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			}};
+			name = Release;
+		}};
+		{debug_watch} /* Debug */ = {{
 			isa = XCBuildConfiguration;
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -304,10 +498,10 @@ def main() -> None:
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
-				PRODUCT_NAME = "Quick Walkie Talkie";
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie.watchkitapp;
+				PRODUCT_NAME = "QuickWalkieTalkie Watch App";
 				SDKROOT = watchos;
-				SKIP_INSTALL = NO;
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
@@ -315,13 +509,13 @@ def main() -> None:
 			}};
 			name = Debug;
 		}};
-		{release_tgt} /* Release */ = {{
+		{release_watch} /* Release */ = {{
 			isa = XCBuildConfiguration;
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -331,10 +525,10 @@ def main() -> None:
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
-				PRODUCT_NAME = "Quick Walkie Talkie";
+				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie.watchkitapp;
+				PRODUCT_NAME = "QuickWalkieTalkie Watch App";
 				SDKROOT = watchos;
-				SKIP_INSTALL = NO;
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
@@ -354,11 +548,20 @@ def main() -> None:
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		}};
-		{config_list_tgt} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {{
+		{config_list_container} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {{
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				{debug_tgt} /* Debug */,
-				{release_tgt} /* Release */,
+				{debug_container} /* Debug */,
+				{release_container} /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		}};
+		{config_list_watch} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */ = {{
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				{debug_watch} /* Debug */,
+				{release_watch} /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -385,54 +588,14 @@ def main() -> None:
     )
     scheme_dir = PROJ / "xcshareddata" / "xcschemes"
     scheme_dir.mkdir(parents=True, exist_ok=True)
-    (scheme_dir / "QuickWalkieTalkie.xcscheme").write_text(
-        f"""<?xml version="1.0" encoding="UTF-8"?>
-<Scheme
-   LastUpgradeVersion = "1500"
-   version = "1.7">
-   <BuildAction
-      parallelizeBuildables = "YES"
-      buildImplicitDependencies = "YES">
-      <BuildActionEntries>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "{target}"
-               BuildableName = "Quick Walkie Talkie.app"
-               BlueprintName = "QuickWalkieTalkie"
-               ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-      </BuildActionEntries>
-   </BuildAction>
-   <LaunchAction
-      buildConfiguration = "Debug"
-      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
-      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      launchStyle = "0"
-      useCustomWorkingDirectory = "NO"
-      ignoresPersistentStateOnLaunch = "NO"
-      debugDocumentVersioning = "YES"
-      debugServiceExtension = "internal"
-      allowLocationSimulation = "YES">
-      <BuildableProductRunnable
-         runnableDebuggingMode = "0">
-         <BuildableReference
-            BuildableIdentifier = "primary"
-            BlueprintIdentifier = "{target}"
-            BuildableName = "Quick Walkie Talkie.app"
-            BlueprintName = "QuickWalkieTalkie"
-            ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">
-         </BuildableReference>
-      </BuildableProductRunnable>
-   </LaunchAction>
-</Scheme>
-"""
+    old_scheme = scheme_dir / "QuickWalkieTalkie.xcscheme"
+    if old_scheme.exists():
+        old_scheme.unlink()
+    (scheme_dir / "QuickWalkieTalkieAppStore.xcscheme").write_text(
+        scheme_xml(container_target, "QuickWalkieTalkie.app", "QuickWalkieTalkie")
+    )
+    (scheme_dir / "QuickWalkieTalkie Watch App.xcscheme").write_text(
+        scheme_xml(watch_target, "QuickWalkieTalkie Watch App.app", "QuickWalkieTalkie Watch App")
     )
     print(f"Wrote {PROJ}")
 

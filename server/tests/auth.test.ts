@@ -57,6 +57,17 @@ describe("auth", () => {
     expect(linkedBody.user.needsPhone).toBe(false);
   });
 
+  it("accepts a Sign in with Apple token issued to the Watch app bundle id", async () => {
+    current = await startTestServer();
+    const identityToken = await appleToken("apple-watch-user", "com.rushilchopra.quickwalkietalkie.watchkitapp");
+    const apple = await fetch(`${current.baseUrl}/auth/apple`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ identityToken, fullName: "Wrist User" }),
+    });
+    expect(apple.status).toBe(200);
+  });
+
   it("serves privacy, support, and health pages", async () => {
     current = await startTestServer();
     const privacy = await fetch(`${current.baseUrl}/privacy`);

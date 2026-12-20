@@ -18,8 +18,12 @@ services:
         value: 0.0.0.0
       - key: APPLE_CLIENT_ID
         value: com.rushilchopra.quickwalkietalkie
+      - key: APPLE_CLIENT_IDS
+        value: com.rushilchopra.quickwalkietalkie,com.rushilchopra.quickwalkietalkie.watchkitapp
+      - key: APNS_TOPIC
+        value: com.rushilchopra.quickwalkietalkie.watchkitapp
       - key: APNS_BUNDLE_ID
-        value: com.rushilchopra.quickwalkietalkie
+        value: com.rushilchopra.quickwalkietalkie.watchkitapp
       - key: APNS_TEAM_ID
         value: SG4YJW2K5Z
       - key: WALKIE_DB_PATH
