@@ -1,0 +1,139 @@
+name: Watch Release & Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-upload-and-screenshot:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode, SDKs, and Watch Simulators
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcrun simctl list devices available | grep -i -E "watch|== Devices ==" || true
+
+      - name: Set up signing keychain and App Store Connect API key
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASS="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          printf '%s' "$APP_STORE_CONNECT_API_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Archive watchOS app
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project QuickWalkieTalkie.xcodeproj \
+            -scheme QuickWalkieTalkie \
+            -configuration Release \
+            -destination 'generic/platform=watchOS' \
+            -archivePath "$RUNNER_TEMP/QuickWalkieTalkie.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM=SG4YJW2K5Z
+
+      - name: Export and upload to App Store Connect
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/QuickWalkieTalkie.xcarchive" \
+            -exportOptionsPlist ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+
+      - name: Capture Watch Simulator screenshot
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/screenshots"
+
+          UDID=$(python3 - <<'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          watches = []
+          for runtime, devs in data.get("devices", {}).items():
+              if "watchOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable"):
+                      watches.append((runtime, d["name"], d["udid"]))
+          if not watches:
+              sys.exit(1)
+          # Prefer Ultra (49mm) or Series 10/11 (46mm), else newest runtime
+          def score(item):
+              rt, name, _ = item
+              s = 0
+              if "Ultra 2" in name or "Ultra 3" in name or "49mm" in name:
+                  s += 100
+              elif "46mm" in name or "Series 10" in name or "Series 11" in name:
+                  s += 80
+              elif "45mm" in name:
+                  s += 60
+              return (s, rt, name)
+          watches.sort(key=score, reverse=True)
+          print(watches[0][2])
+          PY
+          )
+          echo "Selected Watch Simulator UDID: $UDID"
+
+          xcodebuild build \
+            -project QuickWalkieTalkie.xcodeproj \
+            -scheme QuickWalkieTalkie \
+            -configuration Debug \
+            -destination "platform=watchOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/sim-dd" \
+            CODE_SIGNING_ALLOWED=NO
+
+          APP_PATH=$(find "$RUNNER_TEMP/sim-dd/Build/Products/Debug-watchsimulator" -maxdepth 2 -name "*.app" | head -n 1)
+          echo "Built app path: $APP_PATH"
+
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP_PATH"
+          xcrun simctl launch "$UDID" com.rushilchopra.quickwalkietalkie
+          sleep 6
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/screenshots/watch-home.png"
+          ls -la "$RUNNER_TEMP/screenshots"
+
+      - name: Upload Watch screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+
+      - name: Clean up temporary API key
+        if: always()
+        run: |
+          rm -f "${ASC_KEY_PATH:-}" "$RUNNER_TEMP/app-signing.keychain-db" || true
