@@ -25,6 +25,10 @@ enum Haptics {
         WKInterfaceDevice.current().play(.click)
     }
 
+    static func detent() {
+        WKInterfaceDevice.current().play(.click)
+    }
+
     static func failure() {
         WKInterfaceDevice.current().play(.failure)
     }

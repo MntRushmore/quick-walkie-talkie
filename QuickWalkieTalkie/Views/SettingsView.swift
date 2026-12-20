@@ -17,6 +17,12 @@ struct SettingsView: View {
                     }
                 }
             }
+            NavigationLink(value: AppRoute.contacts) {
+                Text("Contacts")
+            }
+            NavigationLink(value: AppRoute.invites) {
+                Text("Invites")
+            }
             NavigationLink(value: AppRoute.blocked) {
                 Text("Blocked")
             }
@@ -34,6 +40,106 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+}
+
+struct ContactsManageView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        List {
+            Button {
+                model.selectContact(Contact.echo.id)
+                model.showTalkScreen()
+            } label: {
+                contactLabel(.echo)
+            }
+            ForEach(model.contacts) { contact in
+                Button {
+                    model.selectContact(contact.id)
+                    model.showTalkScreen()
+                } label: {
+                    contactLabel(contact)
+                }
+                .swipeActions {
+                    Button("Block", role: .destructive) {
+                        Task { await model.block(contact) }
+                    }
+                    Button("Remove") {
+                        Task { await model.remove(contact) }
+                    }
+                }
+            }
+            if model.contacts.isEmpty {
+                Text("No contacts yet. Use + to invite someone.")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .navigationTitle("Contacts")
+        .task { await model.refreshAll() }
+    }
+
+    private func contactLabel(_ contact: Contact) -> some View {
+        HStack {
+            Circle()
+                .fill(contact.online ? Theme.accent : Theme.muted)
+                .frame(width: 8, height: 8)
+            Text(contact.displayName)
+            Spacer()
+            if contact.id == model.selectedContactID {
+                Image(systemName: "checkmark")
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+}
+
+struct InvitesView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        List {
+            if model.incomingInvites.isEmpty && model.outgoingInvites.isEmpty {
+                Text("No pending invites")
+                    .foregroundStyle(Theme.muted)
+            }
+            if !model.incomingInvites.isEmpty {
+                Section("Incoming") {
+                    ForEach(model.incomingInvites) { invite in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(invite.from?.displayName ?? invite.phone)
+                                .font(.headline)
+                            HStack {
+                                Button("Accept") {
+                                    Task {
+                                        await model.accept(invite)
+                                        model.showTalkScreen()
+                                    }
+                                }
+                                    .tint(Theme.accent)
+                                Button("Decline") { Task { await model.decline(invite) } }
+                                    .tint(Theme.danger)
+                            }
+                        }
+                    }
+                }
+            }
+            if !model.outgoingInvites.isEmpty {
+                Section("Sent") {
+                    ForEach(model.outgoingInvites) { invite in
+                        VStack(alignment: .leading) {
+                            Text(invite.to?.displayName ?? invite.phone)
+                            Text("Waiting for Accept")
+                                .font(.caption2)
+                                .foregroundStyle(Theme.muted)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Invites")
+        .task { await model.refreshAll() }
     }
 }
 

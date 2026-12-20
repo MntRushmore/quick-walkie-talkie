@@ -22,11 +22,16 @@ struct TalkView: View {
                     .fill(holding ? Theme.accent : Theme.card)
                     .frame(width: 108, height: 108)
                     .scaleEffect(holding && pulse ? 1.06 : 1)
-                    .animation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true), value: pulse)
-                Text(holding ? "LIVE" : "HOLD")
-                    .font(.headline)
-                    .foregroundStyle(holding ? .black : .white)
+                    .shadow(color: holding ? Theme.accent.opacity(0.7) : .clear, radius: holding ? 10 : 0)
+                VStack(spacing: 2) {
+                    Image(systemName: holding ? "waveform" : "mic.fill")
+                        .font(.title3.weight(.bold))
+                    Text(holding ? "LIVE" : "HOLD")
+                        .font(.caption2.weight(.bold))
+                }
+                .foregroundStyle(holding ? .black : .white)
             }
+            .animation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true), value: pulse)
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -53,13 +58,15 @@ struct TalkView: View {
             }
         }
         .navigationTitle(contact.id == Contact.echo.id ? "Echo" : "Talk")
+        .onAppear { model.selectContact(contact.id) }
     }
 
     private var statusText: String {
         if let incoming = model.incomingFrom { return "\(incoming) talking" }
         if model.audio.isPlaying { return "Playing" }
         if holding { return "Release to send" }
-        return contact.online ? "Online" : "Hold to talk"
+        if !model.isRealtimeConnected { return "Connecting…" }
+        return contact.online ? "Online" : "Offline · clip if needed"
     }
 
     private var waveform: some View {

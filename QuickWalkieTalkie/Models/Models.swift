@@ -66,6 +66,8 @@ enum AppRoute: Hashable {
     case talk(Contact)
     case add
     case settings
+    case contacts
+    case invites
     case linkPhone
     case blocked
 }

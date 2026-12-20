@@ -99,11 +99,11 @@ If XcodeGen is installed, the script uses `project.yml`. Otherwise it writes `Qu
 
 1. Sign in with Apple, or sign in with a phone number and the 6-digit code.
 2. If you used Apple, link a phone number in Settings so friends can find you.
-3. Tap **Add**, pick a Watch contact or type a number, and send an invite.
-4. The recipient must **Accept** before any audio can flow.
-5. Open a contact and hold the large button to talk. Release to send.
-6. Use **Echo Test** to try recording, playback, waveform, and haptics on one Watch.
-7. Remove or Block from a contact. Delete Account is in Settings.
+3. Tap **+**, pick a Watch contact or type a number, and send an invite.
+4. The recipient must **Accept** before any audio can flow. Incoming invites stay on the talk screen with Accept and Decline.
+5. Swipe the recent-contact circles, or turn the Digital Crown, to pick who to talk to. Echo Test stays in that row.
+6. Hold the large button to talk. Release to send. The row reorders by who you talked to most recently.
+7. Open **Settings** for Contacts (Remove / Block), Invites, Sign Out, and Delete Account.
 
 ## App Store checklist
 

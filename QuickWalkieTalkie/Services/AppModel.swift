@@ -16,6 +16,10 @@ final class AppModel: ObservableObject {
     @Published var isBusy = false
     @Published var incomingFrom: String?
     @Published var pendingClipToPlay: VoiceClip?
+    @Published var selectedContactID: String = Contact.echo.id
+    @Published private(set) var recentIDs: [String] = UserDefaults.standard.stringArray(forKey: "qwt.recentTalk") ?? []
+    @Published var isRealtimeConnected = false
+    @Published var talkScreenEpoch = 0
 
     let api = APIClient()
     let audio = AudioService()
@@ -24,9 +28,54 @@ final class AppModel: ObservableObject {
 
     var isSignedIn: Bool { api.token != nil && user != nil }
 
+    var carouselContacts: [Contact] {
+        let all = [Contact.echo] + contacts
+        return all.sorted { lhs, rhs in
+            let left = recentIDs.firstIndex(of: lhs.id) ?? Int.max
+            let right = recentIDs.firstIndex(of: rhs.id) ?? Int.max
+            if left != right { return left < right }
+            if lhs.id == Contact.echo.id { return true }
+            if rhs.id == Contact.echo.id { return false }
+            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+        }
+    }
+
+    var selectedContact: Contact {
+        carouselContacts.first(where: { $0.id == selectedContactID }) ?? .echo
+    }
+
+    func selectContact(_ id: String) {
+        guard carouselContacts.contains(where: { $0.id == id }) else { return }
+        selectedContactID = id
+    }
+
+    func markRecent(_ id: String, focus: Bool = false) {
+        var order = recentIDs.filter { $0 != id }
+        order.insert(id, at: 0)
+        recentIDs = Array(order.prefix(24))
+        UserDefaults.standard.set(recentIDs, forKey: "qwt.recentTalk")
+        if focus {
+            selectedContactID = id
+        }
+        syncSelection()
+    }
+
+    func syncSelection() {
+        if !carouselContacts.contains(where: { $0.id == selectedContactID }) {
+            selectedContactID = carouselContacts.first?.id ?? Contact.echo.id
+        }
+    }
+
+    func showTalkScreen() {
+        talkScreenEpoch += 1
+    }
+
     init() {
         realtime.onEvent = { [weak self] event in
             self?.handleRealtime(event)
+        }
+        realtime.onConnectionChange = { [weak self] connected in
+            self?.isRealtimeConnected = connected
         }
         audio.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
@@ -69,6 +118,7 @@ final class AppModel: ObservableObject {
             incomingInvites = invites.incoming
             outgoingInvites = invites.outgoing
             inbox = try await inboxTask
+            syncSelection()
         } catch APIClientError.unauthorized {
             signOutLocal()
         } catch {
@@ -101,6 +151,9 @@ final class AppModel: ObservableObject {
             try await api.acceptInvite(id: invite.id)
             Haptics.success()
             await refreshAll()
+            if let id = invite.from?.id {
+                markRecent(id, focus: true)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -119,6 +172,7 @@ final class AppModel: ObservableObject {
         do {
             try await api.removeContact(id: contact.id)
             await refreshAll()
+            syncSelection()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -129,6 +183,7 @@ final class AppModel: ObservableObject {
             try await api.blockContact(id: contact.id)
             Haptics.success()
             await refreshAll()
+            syncSelection()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -194,6 +249,9 @@ final class AppModel: ObservableObject {
             try audio.play(data)
             try await api.markPlayed(id: clip.id)
             pendingClipToPlay = nil
+            if !clip.fromUserId.isEmpty {
+                markRecent(clip.fromUserId, focus: true)
+            }
             await refreshAll()
         } catch {
             errorMessage = error.localizedDescription
@@ -210,6 +268,8 @@ final class AppModel: ObservableObject {
         do {
             try audio.startRecording()
             Haptics.press()
+            markRecent(contact.id)
+            selectContact(contact.id)
             if contact.id != Contact.echo.id {
                 realtime.send(["type": "talk_start", "toUserId": contact.id])
             }
@@ -269,6 +329,9 @@ final class AppModel: ObservableObject {
             Task { await refreshAll() }
         case "incoming_start":
             incomingFrom = event["fromName"] as? String ?? "Friend"
+            if let fromUserId = event["fromUserId"] as? String {
+                markRecent(fromUserId, focus: true)
+            }
             Haptics.incoming()
         case "incoming_end":
             incomingFrom = nil
@@ -279,6 +342,9 @@ final class AppModel: ObservableObject {
                 Task { await playClip(VoiceClip(id: clipId, fromUserId: "", toUserId: "", mime: "audio/mp4", durationMs: 0, createdAt: 0, expiresAt: 0)) }
             }
         case "clip_ready":
+            if let fromUserId = event["fromUserId"] as? String {
+                markRecent(fromUserId, focus: true)
+            }
             Haptics.incoming()
             Task { await refreshAll() }
         default:
@@ -295,5 +361,7 @@ final class AppModel: ObservableObject {
         incomingInvites = []
         outgoingInvites = []
         inbox = []
+        selectedContactID = Contact.echo.id
+        isRealtimeConnected = false
     }
 }

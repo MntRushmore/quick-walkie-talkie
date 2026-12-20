@@ -2,26 +2,37 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var path = NavigationPath()
 
     var body: some View {
         Group {
             if model.isSignedIn {
-                NavigationStack {
+                NavigationStack(path: $path) {
                     HomeView()
                         .navigationDestination(for: AppRoute.self) { route in
-                            switch route {
-                            case .talk(let contact):
-                                TalkView(contact: contact)
-                            case .add:
-                                AddContactView()
-                            case .settings:
-                                SettingsView()
-                            case .linkPhone:
-                                PhoneAuthView(mode: .link)
-                            case .blocked:
-                                BlockedView()
+                            Group {
+                                switch route {
+                                case .talk(let contact):
+                                    TalkView(contact: contact)
+                                case .add:
+                                    AddContactView()
+                                case .settings:
+                                    SettingsView()
+                                case .contacts:
+                                    ContactsManageView()
+                                case .invites:
+                                    InvitesView()
+                                case .linkPhone:
+                                    PhoneAuthView(mode: .link)
+                                case .blocked:
+                                    BlockedView()
+                                }
                             }
+                            .navigationBarHidden(false)
                         }
+                }
+                .onChange(of: model.talkScreenEpoch) { _, _ in
+                    path = NavigationPath()
                 }
             } else {
                 AuthView()

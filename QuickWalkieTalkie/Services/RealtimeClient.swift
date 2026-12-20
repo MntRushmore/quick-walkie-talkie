@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 final class RealtimeClient: ObservableObject {
     var onEvent: (([String: Any]) -> Void)?
+    var onConnectionChange: ((Bool) -> Void)?
 
     private var task: URLSessionWebSocketTask?
     private var pingTimer: Timer?
@@ -30,6 +31,7 @@ final class RealtimeClient: ObservableObject {
         pingTimer = nil
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
+        onConnectionChange?(false)
     }
 
     func send(_ payload: [String: Any]) {
@@ -46,12 +48,16 @@ final class RealtimeClient: ObservableObject {
                 case .success(.string(let text)):
                     if let data = text.data(using: .utf8),
                        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                        if (json["type"] as? String) == "welcome" {
+                            self.onConnectionChange?(true)
+                        }
                         self.onEvent?(json)
                     }
                     self.listen()
                 case .success:
                     self.listen()
                 case .failure:
+                    self.onConnectionChange?(false)
                     self.reconnectSoon()
                 }
             }
