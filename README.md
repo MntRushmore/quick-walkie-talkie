@@ -58,7 +58,7 @@ APNs is optional in development and no-ops when unset. For wrist notifications s
 ### Deploy to Render
 
 1. Push this repo to GitHub/GitLab/Bitbucket.
-2. In Render, create a new Blueprint and point it at the repo. `render.yaml` provisions a Node web service and a 1 GB persistent disk at `/var/data` so SQLite and voice clips survive deploys.
+2. In Render, create a new Blueprint and point it at the repo. `render.yaml` provisions a free Node web service. SQLite and voice clips live under `/tmp`, which is ephemeral: a restart, redeploy, or free-tier spin-down clears accounts and stored clips.
 3. Fill the `sync: false` secrets (Twilio, APNs, optional App Review phone/OTP).
 4. After the first deploy, copy the `https://<service>.onrender.com` URL.
 5. Put that URL in `QuickWalkieTalkie/Config.swift` as `productionAPIBaseURL`.
@@ -66,7 +66,7 @@ APNs is optional in development and no-ops when unset. For wrist notifications s
    - Privacy Policy URL: `https://<service>.onrender.com/privacy`
    - Support URL: `https://<service>.onrender.com/support`
 
-The Blueprint uses a paid compute plan because Render persistent disks are not available on the free plan. Free web services also spin down after inactivity and use an ephemeral filesystem.
+The Blueprint uses Render’s free web service plan. Free services spin down after inactivity, and `/tmp` is not persistent storage.
 
 Replace `support@quickwalkietalkie.app` on the Support page with your real support inbox before submission.
 
@@ -90,7 +90,7 @@ If XcodeGen is installed, the script uses `project.yml`. Otherwise it writes `Qu
 ### Point the Watch at your backend
 
 - Simulator default: `http://127.0.0.1:8787`
-- Device / App Store: set `productionAPIBaseURL` in `QuickWalkieTalkie/Config.swift` to your HTTPS Render URL
+- Device / App Store: `productionAPIBaseURL` defaults to `https://quick-walkie-talkie.onrender.com`
 - Optional override: launch with `QWT_API_BASE_URL`
 
 `Info.plist` allows local networking for Simulator and LAN development. App Store builds should talk to HTTPS only.
@@ -113,7 +113,7 @@ If XcodeGen is installed, the script uses `project.yml`. Otherwise it writes `Qu
 - [ ] Microphone and Contacts usage strings already in `Info.plist`
 - [ ] `PrivacyInfo.xcprivacy` included
 - [ ] 1024×1024 Watch marketing icon in `Assets.xcassets/AppIcon.appiconset`
-- [ ] Backend deployed; `productionAPIBaseURL` updated
+- [ ] Backend deployed at `https://quick-walkie-talkie.onrender.com`
 - [ ] Privacy Policy URL: `https://<your-render-host>/privacy`
 - [ ] Support URL: `https://<your-render-host>/support`
 - [ ] App Store Connect: new **watchOS** app, no iOS companion
