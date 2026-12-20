@@ -34,6 +34,7 @@ targets:
         APP_STORE_CONNECT_APPLE_ID: "6849696694"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Quick Walkie Talkie
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         SKIP_INSTALL: NO
         SDKROOT: iphoneos
         TARGETED_DEVICE_FAMILY: "1"

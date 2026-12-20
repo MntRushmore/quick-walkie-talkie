@@ -452,6 +452,7 @@ def main() -> None:
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
@@ -472,6 +473,7 @@ def main() -> None:
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
