@@ -2,7 +2,9 @@ import Foundation
 
 enum AppConfig {
     static let displayName = "Quick Walkie Talkie"
-    static let bundleID = "com.quickwalkietalkie.watch"
+    static let bundleID = "com.rushilchopra.quickwalkietalkie"
+    static let developmentTeam = "SG4YJW2K5Z"
+    static let appStoreConnectAppleID = "6849696694"
 
     /// Change this to your deployed HTTPS Render URL before App Store submission.
     static let productionAPIBaseURL = "https://quick-walkie-talkie.onrender.com"

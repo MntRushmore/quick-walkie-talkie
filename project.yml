@@ -1,6 +1,6 @@
 name: QuickWalkieTalkie
 options:
-  bundleIdPrefix: com.quickwalkietalkie
+  bundleIdPrefix: com.rushilchopra
   deploymentTarget:
     watchOS: "10.0"
   createIntermediateGroups: true
@@ -10,6 +10,7 @@ settings:
     WATCHOS_DEPLOYMENT_TARGET: "10.0"
     TARGETED_DEVICE_FAMILY: "4"
     SDKROOT: watchos
+    DEVELOPMENT_TEAM: SG4YJW2K5Z
 targets:
   QuickWalkieTalkie:
     type: application
@@ -18,8 +19,12 @@ targets:
       - path: QuickWalkieTalkie
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.quickwalkietalkie.watch
+        PRODUCT_BUNDLE_IDENTIFIER: com.rushilchopra.quickwalkietalkie
         PRODUCT_NAME: Quick Walkie Talkie
+        DEVELOPMENT_TEAM: SG4YJW2K5Z
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        APP_STORE_CONNECT_APPLE_ID: "6849696694"
         INFOPLIST_FILE: QuickWalkieTalkie/Info.plist
         CODE_SIGN_ENTITLEMENTS: QuickWalkieTalkie/QuickWalkieTalkie.entitlements
         GENERATE_INFOPLIST_FILE: NO

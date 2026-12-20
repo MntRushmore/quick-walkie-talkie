@@ -16,7 +16,7 @@ export async function startTestServer(): Promise<WalkieServer & { baseUrl: strin
     otpPepper: "test-otp-pepper",
     appleAuthMode: "test",
     appleTestSecret: "test-apple-secret",
-    appleClientId: "com.quickwalkietalkie.watch",
+    appleClientId: "com.rushilchopra.quickwalkietalkie",
     devOtp: true,
     clipTtlMs: 60_000,
   });
@@ -58,7 +58,7 @@ export async function appleToken(sub: string): Promise<string> {
   return new SignJWT({ sub })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer("https://appleid.apple.com")
-    .setAudience("com.quickwalkietalkie.watch")
+    .setAudience("com.rushilchopra.quickwalkietalkie")
     .setExpirationTime("10m")
     .sign(secret);
 }

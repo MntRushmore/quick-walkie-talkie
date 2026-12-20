@@ -4,7 +4,9 @@ Standalone Apple Watch walkie-talkie (watchOS 10+) plus a lightweight realtime b
 
 - Watch-only app: `WKWatchOnly = true`, no iPhone companion required
 - Display name: **Quick Walkie Talkie**
-- Bundle ID placeholder: `com.quickwalkietalkie.watch`
+- Bundle ID: `com.rushilchopra.quickwalkietalkie`
+- Apple Developer Team ID: `SG4YJW2K5Z`
+- App Store Connect Apple ID: `6849696694`
 - Free App Store distribution
 - Hold-to-talk live relay, offline clip + push fallback, Echo Test, Sign in with Apple, phone OTP, invites with explicit Accept
 
@@ -72,7 +74,7 @@ Replace `support@quickwalkietalkie.app` on the Support page with your real suppo
 
 1. On a Mac, open `QuickWalkieTalkie.xcodeproj`.
 2. Select the **QuickWalkieTalkie** target.
-3. Set your Team and confirm the bundle ID (`com.quickwalkietalkie.watch` or your own).
+3. Confirm automatic signing, Team `SG4YJW2K5Z`, and bundle ID `com.rushilchopra.quickwalkietalkie`.
 4. Enable **Sign in with Apple** and **Push Notifications** for that App ID in the Apple Developer portal.
 5. Choose an Apple Watch Simulator or a paired physical Apple Watch.
 6. Run.
@@ -105,7 +107,7 @@ If XcodeGen is installed, the script uses `project.yml`. Otherwise it writes `Qu
 
 ## App Store checklist
 
-- [ ] Apple Developer account, Watch App ID `com.quickwalkietalkie.watch` (or your replacement)
+- [ ] Apple Developer Watch App ID `com.rushilchopra.quickwalkietalkie`, Team `SG4YJW2K5Z`, App Store Connect Apple ID `6849696694`
 - [ ] Sign in with Apple capability
 - [ ] Push Notifications capability; set `aps-environment` to `production` in `QuickWalkieTalkie.entitlements` before Archive
 - [ ] Microphone and Contacts usage strings already in `Info.plist`
@@ -119,7 +121,7 @@ If XcodeGen is installed, the script uses `project.yml`. Otherwise it writes `Qu
 - [ ] Review notes: Sign in with Apple works on Watch; phone OTP uses SMS. For review, set `REVIEW_PHONE` and `REVIEW_OTP` on the server and put those credentials in App Review notes
 - [ ] Account deletion is in Settings (Guideline 5.1.1(v))
 - [ ] Remove / Block controls are on contacts
-- [ ] Archive the watch target and upload with Xcode or Transporter
+- [ ] Archive the watch target and upload with Xcode or Transporter. Automatic signing is enabled for Team `SG4YJW2K5Z`.
 
 ## Tests
 

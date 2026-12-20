@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum KeychainStore {
-    private static let service = "com.quickwalkietalkie.watch"
+    private static let service = "com.rushilchopra.quickwalkietalkie"
     private static let account = "session-token"
 
     static func saveToken(_ token: String) {

@@ -21,9 +21,11 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: APPLE_CLIENT_ID
-        value: com.quickwalkietalkie.watch
+        value: com.rushilchopra.quickwalkietalkie
       - key: APNS_BUNDLE_ID
-        value: com.quickwalkietalkie.watch
+        value: com.rushilchopra.quickwalkietalkie
+      - key: APNS_TEAM_ID
+        value: SG4YJW2K5Z
       - key: WALKIE_DB_PATH
         value: /var/data/quickwalkietalkie.sqlite
       - key: WALKIE_CLIPS_DIR
@@ -39,8 +41,6 @@ services:
       - key: TWILIO_FROM_NUMBER
         sync: false
       - key: APNS_KEY_ID
-        sync: false
-      - key: APNS_TEAM_ID
         sync: false
       - key: APNS_KEY_P8
         sync: false
