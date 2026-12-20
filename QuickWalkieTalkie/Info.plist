@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSContactsUsageDescription</key>
-	<string>Quick Walkie Talkie uses contacts on this Apple Watch so you can pick someone to invite. Only the phone number you choose is sent.</string>
+	<string>Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.</string>
 	<key>NSAppTransportSecurity</key>
