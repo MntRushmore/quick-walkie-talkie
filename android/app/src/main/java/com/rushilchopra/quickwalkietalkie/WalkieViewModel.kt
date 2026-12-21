@@ -1,0 +1,402 @@
+package com.rushilchopra.quickwalkietalkie
+
+import android.app.Application
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.rushilchopra.quickwalkietalkie.audio.AudioEngine
+import com.rushilchopra.quickwalkietalkie.data.ApiClient
+import com.rushilchopra.quickwalkietalkie.data.ApiException
+import com.rushilchopra.quickwalkietalkie.data.Contact
+import com.rushilchopra.quickwalkietalkie.data.Invite
+import com.rushilchopra.quickwalkietalkie.data.PhoneNumber
+import com.rushilchopra.quickwalkietalkie.data.SessionStore
+import com.rushilchopra.quickwalkietalkie.data.UserProfile
+import com.rushilchopra.quickwalkietalkie.data.VoiceClip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+
+class WalkieViewModel(application: Application) : AndroidViewModel(application) {
+    private val store = SessionStore(application)
+    private val api = ApiClient()
+    private val audio = AudioEngine(application)
+    private val http = OkHttpClient()
+    private var socket: WebSocket? = null
+    private var pollJob: Job? = null
+
+    var user by mutableStateOf<UserProfile?>(null)
+        private set
+    var contacts by mutableStateOf<List<Contact>>(emptyList())
+        private set
+    var incomingInvites by mutableStateOf<List<Invite>>(emptyList())
+        private set
+    var outgoingInvites by mutableStateOf<List<Invite>>(emptyList())
+        private set
+    var inbox by mutableStateOf<List<VoiceClip>>(emptyList())
+        private set
+    var selectedContactId by mutableStateOf(Contact.echo.id)
+        private set
+    var recentIds by mutableStateOf(store.recentTalk)
+        private set
+    var errorMessage by mutableStateOf<String?>(null)
+    var statusMessage by mutableStateOf<String?>(null)
+    var incomingFrom by mutableStateOf<String?>(null)
+        private set
+    var isRecording by mutableStateOf(false)
+        private set
+    var recordingStartedAt by mutableStateOf(0L)
+        private set
+    var realtimeConnected by mutableStateOf(false)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+
+    val isSignedIn: Boolean get() = !api.token.isNullOrBlank() && user != null
+
+    val carouselContacts: List<Contact>
+        get() {
+            val all = listOf(Contact.echo) + contacts
+            return all.sortedWith(
+                compareBy<Contact> { recentIds.indexOf(it.id).let { idx -> if (idx < 0) Int.MAX_VALUE else idx } }
+                    .thenBy { if (it.id == Contact.echo.id) 0 else 1 }
+                    .thenBy { it.displayName.lowercase() },
+            )
+        }
+
+    val selectedContact: Contact
+        get() = carouselContacts.firstOrNull { it.id == selectedContactId } ?: Contact.echo
+
+    fun bootstrap() {
+        val token = store.token ?: return
+        api.token = token
+        viewModelScope.launch { restore() }
+    }
+
+    fun onForeground() {
+        if (isSignedIn) {
+            viewModelScope.launch { refreshAll() }
+            startPolling()
+            connectRealtime()
+        }
+    }
+
+    fun onBackground() {
+        pollJob?.cancel()
+    }
+
+    fun selectContact(id: String) {
+        if (carouselContacts.any { it.id == id }) selectedContactId = id
+    }
+
+    suspend fun requestOtp(phone: String): Pair<String, String?>? {
+        val e164 = PhoneNumber.toE164(phone) ?: run {
+            errorMessage = "Enter a valid phone number."
+            return null
+        }
+        return withContext(Dispatchers.IO) {
+            runCatching { api.requestOtp(e164) }
+                .onFailure { errorMessage = it.message }
+                .getOrNull()
+                ?.let { it.phone to it.devCode }
+        }
+    }
+
+    suspend fun verifyOtp(phone: String, code: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching { api.verifyOtp(phone, code) }
+            .onSuccess { completeSignIn(it.token, it.user) }
+            .onFailure { errorMessage = it.message }
+            .isSuccess
+    }
+
+    suspend fun sendInvite(phone: String): Boolean {
+        val e164 = PhoneNumber.toE164(phone) ?: run {
+            errorMessage = "Enter a valid phone number."
+            return false
+        }
+        busy = true
+        return try {
+            withContext(Dispatchers.IO) { api.sendInvite(e164) }
+            refreshAll()
+            statusMessage = "Invite sent"
+            true
+        } catch (error: Exception) {
+            errorMessage = error.message
+            false
+        } finally {
+            busy = false
+        }
+    }
+
+    fun accept(invite: Invite) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.acceptInvite(invite.id) } }
+            .onSuccess {
+                refreshAll()
+                invite.from?.id?.let { markRecent(it, focus = true) }
+            }
+            .onFailure { errorMessage = it.message }
+    }
+
+    fun decline(invite: Invite) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.declineInvite(invite.id) } }
+            .onSuccess { refreshAll() }
+            .onFailure { errorMessage = it.message }
+    }
+
+    fun startTalk() {
+        errorMessage = null
+        try {
+            audio.startRecording()
+            isRecording = true
+            recordingStartedAt = System.currentTimeMillis()
+            vibrate(30)
+            markRecent(selectedContact.id)
+            if (selectedContact.id != Contact.echo.id) {
+                sendSocket(JSONObject().put("type", "talk_start").put("toUserId", selectedContact.id))
+            }
+        } catch (_: Exception) {
+            errorMessage = "Could not start recording. Allow microphone access."
+        }
+    }
+
+    fun finishTalk() {
+        val recorded = audio.stopRecording() ?: return
+        isRecording = false
+        vibrate(20)
+        val contact = selectedContact
+        if (contact.id == Contact.echo.id) {
+            audio.play(recorded.first)
+            return
+        }
+        val encoded = android.util.Base64.encodeToString(recorded.first, android.util.Base64.NO_WRAP)
+        sendSocket(
+            JSONObject()
+                .put("type", "talk_end")
+                .put("toUserId", contact.id)
+                .put("durationMs", recorded.second)
+                .put("mime", "audio/mp4")
+                .put("audio", encoded),
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { api.uploadClip(contact.id, recorded.first, recorded.second) }
+        }
+    }
+
+    fun playClip(clip: VoiceClip) = viewModelScope.launch {
+        try {
+            val data = withContext(Dispatchers.IO) { api.downloadClip(clip.id) }
+            audio.play(data)
+            withContext(Dispatchers.IO) { api.markPlayed(clip.id) }
+            if (clip.fromUserId.isNotBlank()) markRecent(clip.fromUserId, focus = true)
+            refreshAll()
+        } catch (error: Exception) {
+            errorMessage = error.message
+        }
+    }
+
+    fun saveDisplayName(name: String) = viewModelScope.launch {
+        try {
+            user = withContext(Dispatchers.IO) { api.updateDisplayName(name.trim()) }
+            statusMessage = "Name saved"
+        } catch (error: Exception) {
+            errorMessage = error.message
+        }
+    }
+
+    fun signOut() = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.logout() } }
+        signOutLocal()
+    }
+
+    fun deleteAccount() = viewModelScope.launch {
+        try {
+            withContext(Dispatchers.IO) { api.deleteAccount() }
+            signOutLocal()
+        } catch (error: Exception) {
+            errorMessage = error.message
+        }
+    }
+
+    fun remove(contact: Contact) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.removeContact(contact.id) } }
+            .onSuccess { refreshAll() }
+            .onFailure { errorMessage = it.message }
+    }
+
+    fun block(contact: Contact) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.blockContact(contact.id) } }
+            .onSuccess { refreshAll() }
+            .onFailure { errorMessage = it.message }
+    }
+
+    private suspend fun restore() {
+        try {
+            user = withContext(Dispatchers.IO) { api.me() }
+            refreshAll()
+            connectRealtime()
+            registerPushIfNeeded()
+            startPolling()
+        } catch (_: Exception) {
+            signOutLocal()
+        }
+    }
+
+    private suspend fun completeSignIn(token: String, profile: UserProfile) {
+        api.token = token
+        store.token = token
+        user = profile
+        refreshAll()
+        connectRealtime()
+        registerPushIfNeeded()
+        startPolling()
+    }
+
+    private suspend fun refreshAll() {
+        if (api.token.isNullOrBlank()) return
+        try {
+            val loadedContacts = withContext(Dispatchers.IO) { api.contacts() }
+            val invites = withContext(Dispatchers.IO) { api.invites() }
+            val clips = withContext(Dispatchers.IO) { api.inbox() }
+            contacts = loadedContacts
+            incomingInvites = invites.first
+            outgoingInvites = invites.second
+            inbox = clips
+            if (carouselContacts.none { it.id == selectedContactId }) {
+                selectedContactId = carouselContacts.firstOrNull()?.id ?: Contact.echo.id
+            }
+        } catch (error: ApiException) {
+            if (error.unauthorized) signOutLocal() else errorMessage = error.message
+        } catch (error: Exception) {
+            errorMessage = error.message
+        }
+    }
+
+    private fun startPolling() {
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(4_000)
+                refreshAll()
+            }
+        }
+    }
+
+    private fun connectRealtime() {
+        val token = api.token ?: return
+        socket?.cancel()
+        val request = Request.Builder().url(api.websocketUrl()).build()
+        socket = http.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                realtimeConnected = true
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                handleRealtime(JSONObject(text))
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                realtimeConnected = false
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                realtimeConnected = false
+                viewModelScope.launch {
+                    delay(1_500)
+                    if (api.token == token) connectRealtime()
+                }
+            }
+        })
+    }
+
+    private fun handleRealtime(event: JSONObject) {
+        when (event.optString("type")) {
+            "welcome" -> realtimeConnected = true
+            "presence" -> {
+                val userId = event.optString("userId")
+                val online = event.optBoolean("online")
+                contacts = contacts.map { if (it.id == userId) it.copy(online = online) else it }
+            }
+            "invite", "invite_accepted" -> viewModelScope.launch { refreshAll() }
+            "incoming_start" -> {
+                incomingFrom = event.optString("fromName", "Friend")
+                event.optString("fromUserId").takeIf { it.isNotBlank() }?.let { markRecent(it, focus = true) }
+                vibrate(40)
+            }
+            "incoming_end" -> {
+                incomingFrom = null
+                val audioB64 = event.optString("audio")
+                if (audioB64.isNotBlank()) {
+                    audio.play(android.util.Base64.decode(audioB64, android.util.Base64.DEFAULT))
+                    vibrate(40)
+                } else {
+                    val clipId = event.optString("clipId")
+                    if (clipId.isNotBlank()) {
+                        playClip(VoiceClip(clipId, event.optString("fromUserId"), "", "audio/mp4", 0))
+                    }
+                }
+            }
+            "clip_ready" -> {
+                event.optString("fromUserId").takeIf { it.isNotBlank() }?.let { markRecent(it, focus = true) }
+                viewModelScope.launch { refreshAll() }
+            }
+        }
+    }
+
+    private fun sendSocket(payload: JSONObject) {
+        socket?.send(payload.toString())
+    }
+
+    private fun registerPushIfNeeded() {
+        val push = store.pendingPushToken ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { api.registerPushToken(push) }
+        }
+    }
+
+    private fun markRecent(id: String, focus: Boolean = false) {
+        val order = listOf(id) + recentIds.filter { it != id }
+        recentIds = order.take(24)
+        store.recentTalk = recentIds
+        if (focus) selectedContactId = id
+    }
+
+    private fun signOutLocal() {
+        pollJob?.cancel()
+        socket?.cancel()
+        socket = null
+        store.clear()
+        api.token = null
+        user = null
+        contacts = emptyList()
+        incomingInvites = emptyList()
+        outgoingInvites = emptyList()
+        inbox = emptyList()
+        selectedContactId = Contact.echo.id
+        realtimeConnected = false
+    }
+
+    private fun vibrate(ms: Long) {
+        val context = getApplication<Application>()
+        val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            context.getSystemService(VibratorManager::class.java).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Vibrator::class.java)
+        }
+        vibrator?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+}

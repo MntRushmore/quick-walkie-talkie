@@ -4,6 +4,8 @@ export const DEFAULT_APPLE_CLIENT_IDS = [
 ] as const;
 
 export const DEFAULT_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie.watchkitapp";
+export const IOS_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie";
+export const WATCHOS_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie.watchkitapp";
 
 export type AppConfig = {
   port: number;
@@ -27,6 +29,7 @@ export type AppConfig = {
   apnsTopic: string;
   apnsKeyP8: string;
   apnsProduction: boolean;
+  fcmServiceAccountJson: string;
   reviewPhone: string;
   reviewOtp: string;
 };
@@ -75,6 +78,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     apnsTopic: overrides.apnsTopic ?? (env("APNS_TOPIC") || DEFAULT_APNS_TOPIC),
     apnsKeyP8: overrides.apnsKeyP8 ?? env("APNS_KEY_P8"),
     apnsProduction: overrides.apnsProduction ?? env("APNS_PRODUCTION") === "1",
+    fcmServiceAccountJson: overrides.fcmServiceAccountJson ?? env("FCM_SERVICE_ACCOUNT_JSON"),
     reviewPhone: overrides.reviewPhone ?? env("REVIEW_PHONE"),
     reviewOtp: overrides.reviewOtp ?? env("REVIEW_OTP"),
   };
@@ -98,5 +102,9 @@ export function smsEnabled(config: AppConfig): boolean {
 }
 
 export function apnsEnabled(config: AppConfig): boolean {
-  return Boolean(config.apnsKeyId && config.apnsTeamId && config.apnsTopic && config.apnsKeyP8);
+  return Boolean(config.apnsKeyId && config.apnsTeamId && config.apnsKeyP8);
+}
+
+export function fcmEnabled(config: AppConfig): boolean {
+  return Boolean(config.fcmServiceAccountJson);
 }

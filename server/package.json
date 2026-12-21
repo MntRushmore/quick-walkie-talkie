@@ -2,7 +2,7 @@
   "name": "quickwalkietalkie-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Realtime backend for Quick Walkie Talkie, a standalone Apple Watch walkie-talkie.",
+  "description": "Realtime backend for Quick Walkie Talkie on iPhone, iPad, Apple Watch, and Android.",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import UIKit
+#endif
 
 enum APIClientError: LocalizedError {
     case message(String)
@@ -51,8 +54,13 @@ final class APIClient {
         return response.user
     }
 
-    func registerPushToken(_ token: String) async throws {
-        let _: OKResponse = try await post("/devices/apns", body: ["token": token])
+    func updateDisplayName(_ displayName: String) async throws -> UserProfile {
+        let response: MeResponse = try await send("/me", method: "PATCH", body: ["displayName": displayName])
+        return response.user
+    }
+
+    func registerPushToken(_ token: String, platform: String = PushPlatform.current) async throws {
+        let _: DeviceResponse = try await post("/devices/push", body: ["token": token, "platform": platform])
     }
 
     func lookup(phone: String) async throws -> LookupResponse {
@@ -172,6 +180,22 @@ final class APIClient {
 
 struct MeResponse: Codable { let user: UserProfile }
 struct OKResponse: Codable { let ok: Bool }
+struct DeviceResponse: Codable {
+    let ok: Bool
+    let platform: String?
+}
+
+enum PushPlatform {
+    static var current: String {
+        #if os(watchOS)
+        return "watchos"
+        #elseif os(iOS)
+        return UIDevice.current.userInterfaceIdiom == .pad ? "ipados" : "ios"
+        #else
+        return "ios"
+        #endif
+    }
+}
 struct ContactList: Codable { let contacts: [Contact] }
 struct InviteWrap: Codable { let invite: Invite }
 struct ClipList: Codable { let clips: [VoiceClip] }

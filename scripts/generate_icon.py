@@ -11,9 +11,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "QuickWalkieTalkie" / "Assets.xcassets" / "AppIcon.appiconset"
+IOS_OUT = ROOT / "iOS" / "Assets.xcassets" / "AppIcon.appiconset"
 MASTER = OUT / "icon-1024.png"
 
 SIZES = [48, 55, 58, 80, 87, 88, 92, 100, 102, 108, 172, 196, 216, 234, 258, 1024]
+IOS_SIZES = [20, 29, 40, 58, 60, 76, 80, 87, 120, 152, 167, 180, 1024]
 
 
 def write_png(path: Path, width: int, height: int, pixel) -> None:
@@ -91,7 +93,18 @@ def main() -> None:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    print(f"Wrote icons to {OUT}")
+    IOS_OUT.mkdir(parents=True, exist_ok=True)
+    for size in IOS_SIZES:
+        dest = IOS_OUT / f"icon-{size}.png"
+        if size == 1024:
+            dest.write_bytes(MASTER.read_bytes())
+            continue
+        subprocess.check_call(
+            ["ffmpeg", "-y", "-i", str(MASTER), "-vf", f"scale={size}:{size}", str(dest)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    print(f"Wrote icons to {OUT} and {IOS_OUT}")
 
 
 if __name__ == "__main__":

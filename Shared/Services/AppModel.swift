@@ -1,7 +1,11 @@
 import Combine
 import Foundation
 import UserNotifications
+#if os(watchOS)
 import WatchKit
+#elseif os(iOS)
+import UIKit
+#endif
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -25,6 +29,8 @@ final class AppModel: ObservableObject {
     let audio = AudioService()
     let realtime = RealtimeClient()
     private var cancellables = Set<AnyCancellable>()
+    private var pollTimer: Timer?
+    private var pendingPushToken: String?
 
     var isSignedIn: Bool { api.token != nil && user != nil }
 
@@ -92,6 +98,7 @@ final class AppModel: ObservableObject {
             await refreshAll()
             connectRealtime()
             requestPush()
+            startPolling()
         } catch {
             signOutLocal()
         }
@@ -104,6 +111,10 @@ final class AppModel: ObservableObject {
         await refreshAll()
         connectRealtime()
         requestPush()
+        startPolling()
+        if let pendingPushToken {
+            await registerPushToken(pendingPushToken)
+        }
         Haptics.success()
     }
 
@@ -223,8 +234,39 @@ final class AppModel: ObservableObject {
     }
 
     func registerPushToken(_ token: String) async {
+        pendingPushToken = token
         guard api.token != nil else { return }
-        try? await api.registerPushToken(token)
+        try? await api.registerPushToken(token, platform: PushPlatform.current)
+    }
+
+    func updateDisplayName(_ name: String) async -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorMessage = "Display name must be 1–40 characters."
+            return false
+        }
+        do {
+            user = try await api.updateDisplayName(trimmed)
+            Haptics.success()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func startPolling() {
+        pollTimer?.invalidate()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                await self?.refreshAll()
+            }
+        }
+    }
+
+    func stopPolling() {
+        pollTimer?.invalidate()
+        pollTimer = nil
     }
 
     func handlePush(clipId: String?, fromUserId: String) {
@@ -308,7 +350,11 @@ final class AppModel: ObservableObject {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             DispatchQueue.main.async {
+                #if os(watchOS)
                 WKApplication.shared().registerForRemoteNotifications()
+                #elseif os(iOS)
+                UIApplication.shared.registerForRemoteNotifications()
+                #endif
             }
         }
     }
@@ -353,6 +399,7 @@ final class AppModel: ObservableObject {
     }
 
     private func signOutLocal() {
+        stopPolling()
         realtime.disconnect()
         KeychainStore.clear()
         api.token = nil
