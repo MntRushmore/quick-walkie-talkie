@@ -27,9 +27,20 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Quick Walkie Talkie uses Contacts so you can pick someone to invite and send them a Messages invitation to download the app.</string>
 	<key>GIDClientID</key>
-	<string></string>
+	<string>351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o.apps.googleusercontent.com</string>
 	<key>GIDReversedClientID</key>
-	<string></string>
+	<string>com.googleusercontent.apps.351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.rushilchopra.quickwalkietalkie.google</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationShortcutItems</key>
 	<array>
 		<dict>

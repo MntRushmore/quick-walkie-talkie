@@ -3,6 +3,9 @@ export const DEFAULT_APPLE_CLIENT_IDS = [
   "com.rushilchopra.quickwalkietalkie.watchkitapp",
 ] as const;
 
+export const DEFAULT_GOOGLE_IOS_CLIENT_ID =
+  "351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o.apps.googleusercontent.com";
+
 export const DEFAULT_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie.watchkitapp";
 export const IOS_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie";
 export const WATCHOS_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie.watchkitapp";
@@ -76,6 +79,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       ...splitIds(env("GOOGLE_IOS_CLIENT_ID")),
       ...splitIds(env("GOOGLE_ANDROID_CLIENT_ID")),
       ...splitIds(env("GOOGLE_WEB_CLIENT_ID")),
+      DEFAULT_GOOGLE_IOS_CLIENT_ID,
     ]),
     googleAuthMode: overrides.googleAuthMode ?? (env("GOOGLE_AUTH_MODE", "google") === "test" ? "test" : "google"),
     googleTestSecret: overrides.googleTestSecret ?? env("GOOGLE_TEST_SECRET", "quickwalkietalkie-google-test-secret"),

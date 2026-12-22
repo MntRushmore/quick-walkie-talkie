@@ -57,7 +57,7 @@ APNs is optional in development and no-ops when unset. For Apple notifications s
 
 Android push uses FCM HTTP v1 when `FCM_SERVICE_ACCOUNT_JSON` is set. If it is unset, Android registration still succeeds and the apps poll while open.
 
-Google sign-in stays off until OAuth client IDs are configured. Set `GOOGLE_CLIENT_IDS` (comma-separated iOS, Android, and web client IDs) on the server. Put the iOS client ID in `iOS/Info.plist` as `GIDClientID`. Build Android with `GOOGLE_WEB_CLIENT_ID` set to the Web client ID. Do not commit those values.
+The iPhone/iPad Google iOS OAuth client ID is `351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o.apps.googleusercontent.com`, with reversed URL scheme `com.googleusercontent.apps.351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o` in `iOS/Info.plist`. The backend accepts that iOS audience by default. Android and web Google client IDs still need to be created and set as `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`, and `GOOGLE_CLIENT_IDS`. Build Android with `GOOGLE_WEB_CLIENT_ID` set to the Web client ID.
 
 One account can register tokens for `ios`, `ipados`, `watchos`, and `android` at the same time.
 

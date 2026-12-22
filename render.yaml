@@ -51,7 +51,7 @@ services:
       - key: GOOGLE_CLIENT_IDS
         sync: false
       - key: GOOGLE_IOS_CLIENT_ID
-        sync: false
+        value: 351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o.apps.googleusercontent.com
       - key: GOOGLE_ANDROID_CLIENT_ID
         sync: false
       - key: GOOGLE_WEB_CLIENT_ID

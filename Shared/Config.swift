@@ -7,9 +7,12 @@ enum AppConfig {
     static let appStoreConnectAppleID = "6849696694"
     static let appStoreURL = "https://apps.apple.com/app/id6849696694"
 
-    /// iOS OAuth client ID from Google Cloud. Leave empty until the owner creates one.
+    /// iOS OAuth client ID from Google Cloud for com.rushilchopra.quickwalkietalkie.
     static var googleIOSClientID: String {
-        Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String ?? ""
+        let configured = Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String ?? ""
+        return configured.isEmpty
+            ? "351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o.apps.googleusercontent.com"
+            : configured
     }
 
     static var googleReversedClientID: String {
