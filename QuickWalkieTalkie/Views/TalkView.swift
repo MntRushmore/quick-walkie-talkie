@@ -4,7 +4,6 @@ struct TalkView: View {
     @EnvironmentObject private var model: AppModel
     let contact: Contact
     @State private var holding = false
-    @State private var pulse = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -21,8 +20,6 @@ struct TalkView: View {
                 Circle()
                     .fill(holding ? Theme.accent : Theme.card)
                     .frame(width: 108, height: 108)
-                    .scaleEffect(holding && pulse ? 1.06 : 1)
-                    .shadow(color: holding ? Theme.accent.opacity(0.7) : .clear, radius: holding ? 10 : 0)
                 VStack(spacing: 2) {
                     Image(systemName: holding ? "waveform" : "mic.fill")
                         .font(.title3.weight(.bold))
@@ -31,33 +28,33 @@ struct TalkView: View {
                 }
                 .foregroundStyle(holding ? .black : .white)
             }
-            .animation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true), value: pulse)
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
                         guard !holding else { return }
                         holding = true
-                        pulse = true
                         Task { await model.startTalk(to: contact) }
                     }
                     .onEnded { _ in
                         holding = false
-                        pulse = false
                         Task { await model.finishTalk(to: contact) }
                     }
             )
 
-            if contact.id != Contact.echo.id {
-                HStack {
-                    Button("Remove") { Task { await model.remove(contact) } }
-                    Button("Block") { Task { await model.block(contact) } }
-                        .tint(Theme.danger)
-                }
+            NavigationLink("History", value: AppRoute.history(contact))
                 .font(.caption2)
+            HStack {
+                Button(contact.muted ? "Unmute" : "Mute") {
+                    Task { await model.setMuted(contact, muted: !contact.muted) }
+                }
+                Button("Remove") { Task { await model.remove(contact) } }
+                Button("Block") { Task { await model.block(contact) } }
+                    .tint(Theme.danger)
             }
+            .font(.caption2)
         }
-        .navigationTitle(contact.id == Contact.echo.id ? "Echo" : "Talk")
+        .navigationTitle("Talk")
         .onAppear { model.selectContact(contact.id) }
     }
 
@@ -65,6 +62,7 @@ struct TalkView: View {
         if let incoming = model.incomingFrom { return "\(incoming) talking" }
         if model.audio.isPlaying { return "Playing" }
         if holding { return "Release to send" }
+        if let status = model.lastSendStatus { return status }
         if !model.isRealtimeConnected { return "Connecting…" }
         return contact.online ? "Online" : "Offline · clip if needed"
     }

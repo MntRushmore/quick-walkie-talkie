@@ -26,6 +26,19 @@ struct SettingsView: View {
                     NavigationLink("Invites") { InvitesView() }
                     NavigationLink("Blocked") { BlockedView() }
                 }
+                Section("Walkie") {
+                    Toggle("Sounds", isOn: Binding(
+                        get: { AppSettings.soundEnabled },
+                        set: { AppSettings.soundEnabled = $0 }
+                    ))
+                    Toggle("Haptics", isOn: Binding(
+                        get: { AppSettings.hapticsEnabled },
+                        set: { AppSettings.hapticsEnabled = $0 }
+                    ))
+                    Button("Show tips again") {
+                        model.showOnboarding = true
+                    }
+                }
                 Section {
                     Button("Sign Out") {
                         Task {
@@ -129,12 +142,23 @@ struct ContactsManageView: View {
     var body: some View {
         List {
             ForEach(model.contacts) { contact in
-                HStack {
-                    Circle()
-                        .fill(contact.online ? Theme.accent : Theme.muted)
-                        .frame(width: 8, height: 8)
-                    Text(contact.displayName)
-                    Spacer()
+                NavigationLink {
+                    ContactDetailView(contact: contact)
+                } label: {
+                    HStack {
+                        Circle()
+                            .fill(contact.online ? Theme.accent : Theme.muted)
+                            .frame(width: 8, height: 8)
+                        Text(contact.displayName)
+                        Spacer()
+                        if contact.unreadCount > 0 {
+                            Text("\(contact.unreadCount)")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 6)
+                                .background(Theme.warning, in: Capsule())
+                        }
+                    }
                 }
                 .swipeActions {
                     Button("Block", role: .destructive) { Task { await model.block(contact) } }
@@ -217,5 +241,36 @@ struct BlockedView: View {
         }
         .navigationTitle("Blocked")
         .task { await model.loadBlocks() }
+    }
+}
+
+struct ContactDetailView: View {
+    @EnvironmentObject private var model: AppModel
+    let contact: Contact
+    @State private var nickname = ""
+
+    var body: some View {
+        List {
+            Section("Nickname") {
+                TextField("Nickname", text: $nickname)
+                Button("Save nickname") {
+                    Task { await model.setNickname(contact, nickname: nickname) }
+                }
+            }
+            Section {
+                Toggle("Mute notifications", isOn: Binding(
+                    get: { model.contacts.first(where: { $0.id == contact.id })?.muted ?? contact.muted },
+                    set: { value in Task { await model.setMuted(contact, muted: value) } }
+                ))
+                Button(contact.favorite ? "Favorite" : "Make favorite") {
+                    Task { await model.setFavorite(contact) }
+                }
+                NavigationLink("Message history") {
+                    HistoryView(contact: contact)
+                }
+            }
+        }
+        .navigationTitle(contact.displayName)
+        .onAppear { nickname = contact.nickname ?? "" }
     }
 }

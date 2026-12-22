@@ -3,6 +3,9 @@ export const DEFAULT_APPLE_CLIENT_IDS = [
   "com.rushilchopra.quickwalkietalkie.watchkitapp",
 ] as const;
 
+export const DEFAULT_GOOGLE_IOS_CLIENT_ID =
+  "351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o.apps.googleusercontent.com";
+
 export const DEFAULT_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie.watchkitapp";
 export const IOS_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie";
 export const WATCHOS_APNS_TOPIC = "com.rushilchopra.quickwalkietalkie.watchkitapp";
@@ -18,6 +21,9 @@ export type AppConfig = {
   appleClientIds: string[];
   appleAuthMode: "apple" | "test";
   appleTestSecret: string;
+  googleClientIds: string[];
+  googleAuthMode: "google" | "test";
+  googleTestSecret: string;
   devOtp: boolean;
   clipTtlMs: number;
   twilioAccountSid: string;
@@ -67,6 +73,16 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     appleClientIds: [],
     appleAuthMode: overrides.appleAuthMode ?? (env("APPLE_AUTH_MODE", "apple") === "test" ? "test" : "apple"),
     appleTestSecret: overrides.appleTestSecret ?? env("APPLE_TEST_SECRET", "quickwalkietalkie-apple-test-secret"),
+    googleClientIds: uniqueIds([
+      ...(overrides.googleClientIds ?? []),
+      ...splitIds(env("GOOGLE_CLIENT_IDS")),
+      ...splitIds(env("GOOGLE_IOS_CLIENT_ID")),
+      ...splitIds(env("GOOGLE_ANDROID_CLIENT_ID")),
+      ...splitIds(env("GOOGLE_WEB_CLIENT_ID")),
+      DEFAULT_GOOGLE_IOS_CLIENT_ID,
+    ]),
+    googleAuthMode: overrides.googleAuthMode ?? (env("GOOGLE_AUTH_MODE", "google") === "test" ? "test" : "google"),
+    googleTestSecret: overrides.googleTestSecret ?? env("GOOGLE_TEST_SECRET", "quickwalkietalkie-google-test-secret"),
     devOtp: overrides.devOtp ?? (env("DEV_OTP") === "1" || (!smsConfigured && nodeEnv !== "production")),
     clipTtlMs: overrides.clipTtlMs ?? Number(env("CLIP_TTL_MS", String(24 * 60 * 60 * 1000))),
     twilioAccountSid,
@@ -107,4 +123,8 @@ export function apnsEnabled(config: AppConfig): boolean {
 
 export function fcmEnabled(config: AppConfig): boolean {
   return Boolean(config.fcmServiceAccountJson);
+}
+
+export function googleAuthEnabled(config: AppConfig): boolean {
+  return config.googleAuthMode === "test" || config.googleClientIds.length > 0;
 }

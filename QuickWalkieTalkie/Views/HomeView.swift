@@ -3,7 +3,6 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @State private var holding = false
-    @State private var pulse = false
     @State private var crown = 0.0
     @State private var scrolledID: String?
 
@@ -15,10 +14,16 @@ struct HomeView: View {
             } else if let clip = pendingClip {
                 clipPrompt(clip)
             }
-            carousel
-            identity
-            holdButton
-            statusLine
+            if model.carouselContacts.isEmpty {
+                Text("Invite someone with +")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            } else {
+                carousel
+                identity
+                holdButton
+                statusLine
+            }
         }
         .padding(.horizontal, 2)
         .background(Theme.background.ignoresSafeArea())
@@ -122,13 +127,18 @@ struct HomeView: View {
                         Circle()
                             .stroke(selected ? Theme.accent : Color.white.opacity(0.14), lineWidth: selected ? 3 : 1)
                     )
-                    .shadow(color: selected ? Theme.accent.opacity(0.55) : .clear, radius: selected ? 7 : 0)
                     .frame(width: selected ? 46 : 32, height: selected ? 46 : 32)
                     .overlay(
                         Text(initials(for: contact))
                             .font(selected ? .headline : .caption2)
                             .foregroundStyle(selected ? Color.white : Theme.muted)
                     )
+                if contact.unreadCount > 0 {
+                    Circle()
+                        .fill(Theme.warning)
+                        .frame(width: 8, height: 8)
+                        .offset(x: 2, y: -18)
+                }
                 if selected {
                     Circle()
                         .fill(contact.online ? Theme.accent : Theme.muted)
@@ -146,7 +156,7 @@ struct HomeView: View {
 
     private var identity: some View {
         VStack(spacing: 1) {
-            Text(model.selectedContact.displayName)
+            Text(model.selectedContact?.displayName ?? "Walkie")
                 .font(.headline)
                 .lineLimit(1)
             Text(presenceText)
@@ -159,13 +169,11 @@ struct HomeView: View {
     private var holdButton: some View {
         ZStack {
             Circle()
-                .stroke(Theme.accent.opacity(holding && pulse ? 0.55 : 0.18), lineWidth: holding ? 5 : 2)
+                .stroke(Theme.accent.opacity(holding ? 0.7 : 0.22), lineWidth: holding ? 4 : 2)
                 .frame(width: 96, height: 96)
-                .scaleEffect(holding && pulse ? 1.08 : 1)
             Circle()
                 .fill(holding ? Theme.accent : Theme.card)
                 .frame(width: 82, height: 82)
-                .shadow(color: holding ? Theme.accent.opacity(0.7) : .clear, radius: holding ? 10 : 0)
             VStack(spacing: 2) {
                 Image(systemName: holding ? "waveform" : "mic.fill")
                     .font(.title3.weight(.bold))
@@ -174,20 +182,17 @@ struct HomeView: View {
             }
             .foregroundStyle(holding ? .black : .white)
         }
-        .animation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true), value: pulse)
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in
-                    guard !holding else { return }
+                    guard !holding, let contact = model.selectedContact else { return }
                     holding = true
-                    pulse = true
-                    Task { await model.startTalk(to: model.selectedContact) }
+                    Task { await model.startTalk(to: contact) }
                 }
                 .onEnded { _ in
-                    let contact = model.selectedContact
                     holding = false
-                    pulse = false
+                    guard let contact = model.selectedContact else { return }
                     Task { await model.finishTalk(to: contact) }
                 }
         )
@@ -201,6 +206,9 @@ struct HomeView: View {
             } else if let incoming = model.incomingFrom {
                 Text("\(incoming) is talking")
                     .foregroundStyle(Theme.accent)
+            } else if let status = model.lastSendStatus {
+                Text(status)
+                    .foregroundStyle(Theme.muted)
             } else {
                 Text(connectionText)
                     .foregroundStyle(Theme.muted)
@@ -256,13 +264,12 @@ struct HomeView: View {
 
     private var presenceText: String {
         if holding { return "Release to send" }
-        if model.selectedContact.id == Contact.echo.id { return "Echo Test" }
-        return model.selectedContact.online ? "Online" : "Offline"
+        return model.selectedContact?.online == true ? "Online" : "Offline"
     }
 
     private var connectionText: String {
         if !model.isRealtimeConnected { return "Connecting…" }
-        if !model.inbox.isEmpty { return "Offline clip ready" }
+        if !model.inbox.isEmpty { return "Missed walkie" }
         return "Live"
     }
 
@@ -282,7 +289,6 @@ struct HomeView: View {
     }
 
     private func initials(for contact: Contact) -> String {
-        if contact.id == Contact.echo.id { return "E" }
         let letters = contact.displayName.split(separator: " ").prefix(2).compactMap(\.first)
         return letters.isEmpty ? "?" : String(letters).uppercased()
     }

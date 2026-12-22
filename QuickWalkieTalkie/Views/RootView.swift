@@ -26,6 +26,8 @@ struct RootView: View {
                                     PhoneAuthView(mode: .link)
                                 case .blocked:
                                     BlockedView()
+                                case .history(let contact):
+                                    WatchHistoryView(contact: contact)
                                 }
                             }
                             .navigationBarHidden(false)
@@ -46,6 +48,12 @@ struct RootView: View {
             Button("OK", role: .cancel) { model.errorMessage = nil }
         } message: {
             Text(model.errorMessage ?? "")
+        }
+        .alert("Turn on notifications?", isPresented: $model.needsNotificationPrompt) {
+            Button("Allow") { model.confirmNotificationPermission() }
+            Button("Not now", role: .cancel) { model.needsNotificationPrompt = false }
+        } message: {
+            Text("Get a notification as soon as a friend sends a walkie-talkie message.")
         }
     }
 }

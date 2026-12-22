@@ -78,6 +78,6 @@ describe("auth", () => {
     expect(support.status).toBe(200);
     expect(await support.text()).toContain("Quick Walkie Talkie Support");
     expect(health.status).toBe(200);
-    expect(await health.json()).toEqual({ ok: true, name: "Quick Walkie Talkie" });
+    expect(await health.json()).toMatchObject({ ok: true, name: "Quick Walkie Talkie" });
   });
 });

@@ -17,6 +17,9 @@ export async function startTestServer(): Promise<WalkieServer & { baseUrl: strin
     appleAuthMode: "test",
     appleTestSecret: "test-apple-secret",
     appleClientId: "com.rushilchopra.quickwalkietalkie",
+    googleAuthMode: "test",
+    googleTestSecret: "test-google-secret",
+    googleClientIds: ["google-test-client"],
     devOtp: true,
     clipTtlMs: 60_000,
   });
@@ -58,6 +61,16 @@ export async function appleToken(sub: string, audience = "com.rushilchopra.quick
   return new SignJWT({ sub })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer("https://appleid.apple.com")
+    .setAudience(audience)
+    .setExpirationTime("10m")
+    .sign(secret);
+}
+
+export async function googleToken(sub: string, audience = "google-test-client"): Promise<string> {
+  const secret = new TextEncoder().encode("test-google-secret");
+  return new SignJWT({ sub, name: "Google User" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer("https://accounts.google.com")
     .setAudience(audience)
     .setExpirationTime("10m")
     .sign(secret);

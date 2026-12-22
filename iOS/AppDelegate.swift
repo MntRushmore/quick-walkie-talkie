@@ -45,7 +45,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         await MainActor.run {
             AppDelegate.model?.handlePush(clipId: clipId, fromUserId: fromUserId)
         }
-        return [.banner, .sound]
+        if modelMuted(fromUserId) {
+            return []
+        }
+        return [.banner, .sound, .badge]
     }
 
     func userNotificationCenter(
@@ -58,5 +61,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         await MainActor.run {
             AppDelegate.model?.handlePush(clipId: clipId, fromUserId: fromUserId)
         }
+    }
+
+    func application(_ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem) async -> Bool {
+        await MainActor.run {
+            if shortcutItem.type == "talk.favorite", let id = AppSettings.favoriteContactID {
+                AppDelegate.model?.selectContact(id)
+            }
+        }
+        return true
+    }
+
+    private func modelMuted(_ fromUserId: String) -> Bool {
+        AppDelegate.model?.contacts.first(where: { $0.id == fromUserId })?.muted == true
     }
 }

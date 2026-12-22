@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +48,7 @@ import com.rushilchopra.quickwalkietalkie.data.Contact
 import kotlinx.coroutines.delay
 
 @Composable
-fun HomeScreen(model: WalkieViewModel, onInvite: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(model: WalkieViewModel, onInvite: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(model.isRecording) {
         while (model.isRecording) {
@@ -102,45 +102,60 @@ fun HomeScreen(model: WalkieViewModel, onInvite: () -> Unit, onSettings: () -> U
                 onClick = { model.playClip(clip) },
                 colors = ButtonDefaults.buttonColors(containerColor = WalkieAccent.copy(alpha = 0.18f), contentColor = WalkieAccent),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Play walkie") }
+            ) { Text("Play missed walkie") }
             Spacer(Modifier.height(16.dp))
         }
 
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp),
-        ) {
-            items(model.carouselContacts, key = { it.id }) { contact ->
-                Avatar(contact, selected = contact.id == model.selectedContactId) {
-                    model.selectContact(contact.id)
+        if (model.carouselContacts.isEmpty()) {
+            Spacer(Modifier.height(40.dp))
+            Text("No contacts yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            Text("Tap + to invite someone. They must Accept before you can talk.", color = WalkieMuted)
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) {
+                items(model.carouselContacts, key = { it.id }) { contact ->
+                    Avatar(contact, selected = contact.id == model.selectedContactId) {
+                        model.selectContact(contact.id)
+                    }
                 }
             }
+
+            Spacer(Modifier.height(18.dp))
+            Text(model.selectedContact?.displayName ?: "Walkie", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    model.isRecording -> "Release to send"
+                    model.selectedContact?.online == true -> "Online"
+                    else -> "Offline · clip if needed"
+                },
+                color = if (model.isRecording) WalkieAccent else WalkieMuted,
+            )
+            Row {
+                TextButton(onClick = onHistory) { Text("History") }
+                model.selectedContact?.let { contact ->
+                    TextButton(onClick = { model.setMuted(contact, !contact.muted) }) {
+                        Text(if (contact.muted) "Unmute" else "Mute")
+                    }
+                    TextButton(onClick = { model.setFavorite(contact) }) { Text("Favorite") }
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+            HoldButton(model, now)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                when {
+                    model.incomingFrom != null -> "${model.incomingFrom} is talking"
+                    model.lastSendStatus != null -> model.lastSendStatus!!
+                    model.inbox.isNotEmpty() -> "Walkie clip ready"
+                    else -> "Hold the button to talk"
+                },
+                color = WalkieMuted,
+            )
+            Spacer(Modifier.weight(1f))
         }
-
-        Spacer(Modifier.height(18.dp))
-        Text(model.selectedContact.displayName, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text(
-            when {
-                model.isRecording -> "Release to send"
-                model.selectedContact.id == Contact.echo.id -> "Echo Test"
-                model.selectedContact.online -> "Online"
-                else -> "Offline · clip if needed"
-            },
-            color = if (model.isRecording) WalkieAccent else WalkieMuted,
-        )
-
-        Spacer(Modifier.weight(1f))
-        HoldButton(model, now)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            when {
-                model.incomingFrom != null -> "${model.incomingFrom} is talking"
-                model.inbox.isNotEmpty() -> "Walkie clip ready"
-                else -> "Hold the button to talk"
-            },
-            color = WalkieMuted,
-        )
-        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -157,6 +172,14 @@ private fun Avatar(contact: Contact, selected: Boolean, onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Text(initials(contact), color = if (selected) Color.White else WalkieMuted, fontWeight = FontWeight.Bold)
+            if (contact.unreadCount > 0) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(16.dp).clip(CircleShape).background(WalkieWarning),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("${contact.unreadCount.coerceAtMost(9)}", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text(contact.displayName, color = Color.White, fontSize = 12.sp, maxLines = 1)
@@ -199,7 +222,6 @@ private fun HoldButton(model: WalkieViewModel, now: Long) {
 }
 
 private fun initials(contact: Contact): String {
-    if (contact.id == Contact.echo.id) return "E"
     val letters = contact.displayName.split(" ").mapNotNull { it.firstOrNull() }.take(2)
     return if (letters.isEmpty()) "?" else letters.joinToString("").uppercase()
 }

@@ -18,20 +18,30 @@ struct AuthView: View {
                     radarMark
                     Text("Quick Walkie Talkie")
                         .font(.largeTitle.weight(.bold))
-                    Text("Hold to talk on iPhone, iPad, and Apple Watch")
+                    Text("Hold to talk on iPhone, iPad, Apple Watch, and Android")
                         .font(.subheadline)
                         .foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.center)
 
                     VStack(spacing: 14) {
                         SignInWithAppleButton(.signIn) { request in
-                            request.requestedScopes = [.fullName]
+                            request.requestedScopes = [.fullName, .email]
                         } onCompletion: { result in
-                            Task { await handleApple(result) }
+                            Task { await handleAppleButton(result) }
                         }
                         .signInWithAppleButtonStyle(.white)
                         .frame(height: 52)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                        Button {
+                            Task { await model.signInWithGoogle() }
+                        } label: {
+                            Text("Sign in with Google")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 52)
+                                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                        }
 
                         if awaitingCode {
                             otpFields
@@ -47,15 +57,14 @@ struct AuthView: View {
                 .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
         }
+        .task { await model.api.wake() }
     }
 
     private var radarMark: some View {
         ZStack {
-            ForEach(0..<3, id: \.self) { ring in
-                Circle()
-                    .stroke(Theme.accent.opacity(0.18 + Double(ring) * 0.12), lineWidth: 2)
-                    .frame(width: CGFloat(88 + ring * 28), height: CGFloat(88 + ring * 28))
-            }
+            Circle()
+                .stroke(Theme.accent.opacity(0.28), lineWidth: 2)
+                .frame(width: 92, height: 92)
             Image(systemName: "mic.fill")
                 .font(.title.weight(.bold))
                 .foregroundStyle(Theme.accent)
@@ -114,6 +123,7 @@ struct AuthView: View {
         busy = true
         defer { busy = false }
         do {
+            await model.api.wake()
             let response = try await model.api.requestOTP(phone: e164)
             normalized = response.phone
             hintedCode = response.devCode
@@ -140,7 +150,7 @@ struct AuthView: View {
         }
     }
 
-    private func handleApple(_ result: Result<ASAuthorization, Error>) async {
+    private func handleAppleButton(_ result: Result<ASAuthorization, Error>) async {
         switch result {
         case .success(let auth):
             guard let credential = auth.credential as? ASAuthorizationAppleIDCredential,
@@ -153,13 +163,17 @@ struct AuthView: View {
                 .compactMap { $0 }
                 .joined(separator: " ")
             do {
-                let response = try await model.api.signInApple(identityToken: token, fullName: name)
+                await model.api.wake()
+                let response = try await model.api.signInApple(identityToken: token, fullName: name, nonce: nil)
                 await model.completeSignIn(response)
             } catch {
                 model.errorMessage = error.localizedDescription
             }
-        case .failure:
-            model.errorMessage = "Apple sign-in was cancelled."
+        case .failure(let error):
+            let message = AppleSignInCoordinator.message(for: error)
+            if message != "Apple sign-in was cancelled." {
+                model.errorMessage = message
+            }
         }
     }
 }

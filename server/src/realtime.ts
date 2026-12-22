@@ -23,7 +23,14 @@ export function attachRealtime(
   server: import("node:http").Server,
   config: AppConfig,
   db: WalkieDb,
-  onTalkEnd: (fromUserId: string, toUserId: string, audioBase64: string | null, mime: string, durationMs: number) => Promise<string | null>,
+  onTalkEnd: (
+    fromUserId: string,
+    toUserId: string,
+    audioBase64: string | null,
+    mime: string,
+    durationMs: number,
+    clientNonce?: string,
+  ) => Promise<string | null>,
 ): RelayHub {
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 2_500_000 });
   const clients = new Map<string, Set<Client>>();
@@ -147,11 +154,12 @@ export function attachRealtime(
       const audio = typeof message.audio === "string" ? message.audio : null;
       const mime = typeof message.mime === "string" ? message.mime : "audio/mp4";
       const durationMs = Math.max(0, Math.min(20_000, Number(message.durationMs ?? 0)));
+      const clientNonce = typeof message.clientNonce === "string" ? message.clientNonce : "";
       if (audio && audio.length > MAX_AUDIO_CHARS) {
         client.socket.send(JSON.stringify({ type: "error", message: "Audio clip is too large" }));
         return;
       }
-      const clipId = await onTalkEnd(from.id, to.id, audio, mime, durationMs);
+      const clipId = await onTalkEnd(from.id, to.id, audio, mime, durationMs, clientNonce);
       send(toUserId, {
         type: "incoming_end",
         fromUserId: from.id,

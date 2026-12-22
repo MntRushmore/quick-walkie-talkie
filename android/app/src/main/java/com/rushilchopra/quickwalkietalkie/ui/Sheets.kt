@@ -1,7 +1,9 @@
 package com.rushilchopra.quickwalkietalkie.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,16 @@ fun InviteSheet(model: WalkieViewModel, onDismiss: () -> Unit) {
         if (granted) contacts = ContactsLoader.load(context) else permission.launch(Manifest.permission.READ_CONTACTS)
     }
 
+    LaunchedEffect(model.pendingSms) {
+        val draft = model.pendingSms ?: return@LaunchedEffect
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("smsto:${draft.first}")
+            putExtra("sms_body", draft.second)
+        }
+        runCatching { context.startActivity(intent) }
+        model.pendingSms = null
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
@@ -65,6 +77,8 @@ fun InviteSheet(model: WalkieViewModel, onDismiss: () -> Unit) {
                     onClick = { scope.launch { if (model.sendInvite(typed)) typed = "" } },
                     colors = ButtonDefaults.buttonColors(containerColor = WalkieAccent, contentColor = Color.Black),
                 ) { Text("Send invite") }
+                Spacer(Modifier.height(8.dp))
+                Text("Pick a contact to send the invite, then Messages opens with the download link. They must Accept before you can talk.", color = WalkieMuted)
                 Spacer(Modifier.height(12.dp))
                 if (denied) Text("Contacts access is off. You can still type a number.", color = WalkieMuted)
                 contacts.take(40).forEach { contact ->
@@ -81,9 +95,39 @@ fun InviteSheet(model: WalkieViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
+fun HistorySheet(model: WalkieViewModel, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        title = { Text(model.selectedContact?.displayName ?: "History") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (model.history.isEmpty()) Text("No walkie messages yet.", color = WalkieMuted)
+                model.history.forEach { clip ->
+                    TextButton(onClick = { model.playClip(clip) }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(if (clip.fromUserId == model.user?.id) "You" else model.selectedContact?.displayName ?: "Friend", color = Color.White)
+                            val receipt = when {
+                                clip.fromUserId == model.user?.id && clip.playedAt != null -> "Listened"
+                                clip.fromUserId == model.user?.id && clip.deliveredAt != null -> "Delivered"
+                                clip.fromUserId == model.user?.id -> "Sent"
+                                clip.playedAt != null -> "Played"
+                                else -> "Missed · tap to play"
+                            }
+                            Text(receipt, color = WalkieMuted)
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
 fun SettingsSheet(model: WalkieViewModel, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(model.user?.displayName.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var nickname by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -94,6 +138,14 @@ fun SettingsSheet(model: WalkieViewModel, onDismiss: () -> Unit) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = { model.saveDisplayName(name) }) { Text("Save name") }
                 model.user?.phone?.let { Text("Phone  ${PhoneNumber.pretty(it)}", color = WalkieMuted) }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { model.toggleSound() }) { Text(if (model.soundEnabled) "Sounds on" else "Sounds off") }
+                TextButton(onClick = { model.toggleHaptics() }) { Text(if (model.hapticsEnabled) "Haptics on" else "Haptics off") }
+                model.selectedContact?.let { contact ->
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = nickname, onValueChange = { nickname = it }, label = { Text("Nickname for ${contact.displayName}") }, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = { model.setNickname(contact, nickname) }) { Text("Save nickname") }
+                }
                 Spacer(Modifier.height(8.dp))
                 model.contacts.forEach { contact ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {

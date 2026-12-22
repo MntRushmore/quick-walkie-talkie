@@ -23,6 +23,22 @@ class SessionStore(context: Context) {
             prefs.edit().putString("recent", value.joinToString(",")).apply()
         }
 
+    var soundEnabled: Boolean
+        get() = prefs.getBoolean("sound", true)
+        set(value) { prefs.edit().putBoolean("sound", value).apply() }
+
+    var hapticsEnabled: Boolean
+        get() = prefs.getBoolean("haptics", true)
+        set(value) { prefs.edit().putBoolean("haptics", value).apply() }
+
+    var didOnboard: Boolean
+        get() = prefs.getBoolean("onboard", false)
+        set(value) { prefs.edit().putBoolean("onboard", value).apply() }
+
+    var favoriteId: String?
+        get() = prefs.getString("favorite", null)
+        set(value) { prefs.edit().putString("favorite", value).apply() }
+
     fun clear() {
         prefs.edit().remove("token").apply()
     }

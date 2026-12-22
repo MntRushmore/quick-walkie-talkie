@@ -29,6 +29,18 @@ class ApiClient {
         return AuthResponse(body.getString("token"), parseUser(body.getJSONObject("user")))
     }
 
+    fun signInGoogle(identityToken: String, fullName: String?, nonce: String?): AuthResponse {
+        val payload = JSONObject().put("identityToken", identityToken)
+        if (!fullName.isNullOrBlank()) payload.put("fullName", fullName)
+        if (!nonce.isNullOrBlank()) payload.put("nonce", nonce)
+        val body = post("/auth/google", payload, authed = false)
+        return AuthResponse(body.getString("token"), parseUser(body.getJSONObject("user")))
+    }
+
+    fun wake() {
+        runCatching { get("/health") }
+    }
+
     fun me(): UserProfile = parseUser(get("/me").getJSONObject("user"))
 
     fun updateDisplayName(displayName: String): UserProfile {
@@ -77,15 +89,30 @@ class ApiClient {
         post("/contacts/$id/block", JSONObject())
     }
 
-    fun uploadClip(toUserId: String, audio: ByteArray, durationMs: Int) {
-        post(
+    fun uploadClip(toUserId: String, audio: ByteArray, durationMs: Int, clientNonce: String): VoiceClip {
+        val body = post(
             "/clips",
             JSONObject()
                 .put("toUserId", toUserId)
                 .put("audio", android.util.Base64.encodeToString(audio, android.util.Base64.NO_WRAP))
                 .put("mime", "audio/mp4")
-                .put("durationMs", durationMs),
+                .put("durationMs", durationMs)
+                .put("clientNonce", clientNonce),
         )
+        return parseClip(body.getJSONObject("clip"))
+    }
+
+    fun history(withUserId: String): List<VoiceClip> {
+        val array = get("/clips/history?withUserId=$withUserId").getJSONArray("clips")
+        return (0 until array.length()).map { parseClip(array.getJSONObject(it)) }
+    }
+
+    fun updateContact(id: String, nickname: String? = null, muted: Boolean? = null, favorite: Boolean? = null): Contact {
+        val payload = JSONObject()
+        if (nickname != null) payload.put("nickname", nickname)
+        if (muted != null) payload.put("muted", muted)
+        if (favorite != null) payload.put("favorite", favorite)
+        return parseContact(patch("/contacts/$id", payload).getJSONObject("contact"))
     }
 
     fun inbox(): List<VoiceClip> {
@@ -121,6 +148,7 @@ class ApiClient {
         displayName = obj.getString("displayName"),
         phone = obj.optString("phone").ifBlank { null },
         hasApple = obj.optBoolean("hasApple"),
+        hasGoogle = obj.optBoolean("hasGoogle"),
         needsPhone = obj.optBoolean("needsPhone"),
     )
 
@@ -129,6 +157,10 @@ class ApiClient {
         displayName = obj.getString("displayName"),
         phone = obj.optString("phone").ifBlank { null },
         online = obj.optBoolean("online"),
+        nickname = obj.optString("nickname").ifBlank { null },
+        muted = obj.optBoolean("muted"),
+        favorite = obj.optBoolean("favorite"),
+        unreadCount = obj.optInt("unreadCount"),
     )
 
     private fun parseInvites(array: JSONArray): List<Invite> =
@@ -150,6 +182,8 @@ class ApiClient {
         toUserId = obj.getString("toUserId"),
         mime = obj.optString("mime", "audio/mp4"),
         durationMs = obj.optInt("durationMs"),
+        playedAt = if (obj.isNull("playedAt")) null else obj.optDouble("playedAt"),
+        deliveredAt = if (obj.isNull("deliveredAt")) null else obj.optDouble("deliveredAt"),
     )
 
     private fun get(path: String) = send(path, "GET")

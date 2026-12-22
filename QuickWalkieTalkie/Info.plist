@@ -21,7 +21,9 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSContactsUsageDescription</key>
-	<string>Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.</string>
+	<string>Quick Walkie Talkie uses Contacts so you can pick someone to invite. They must Accept before you can talk.</string>
+	<key>CLKComplicationPrincipalClass</key>
+	<string>$(PRODUCT_MODULE_NAME).ComplicationController</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.</string>
 	<key>NSAppTransportSecurity</key>

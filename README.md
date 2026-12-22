@@ -8,7 +8,7 @@ Hold-to-talk walkie-talkie for **iPhone, iPad, Apple Watch, and Android**, power
 - Display name: **Quick Walkie Talkie**
 - Apple Developer Team ID: `SG4YJW2K5Z`
 - App Store Connect Apple ID: `6849696694`
-- Hold-to-talk live relay, offline M4A/AAC clip + push fallback, Echo Test, Sign in with Apple, phone OTP, invites with explicit Accept
+- Hold-to-talk live relay, offline M4A/AAC clip + push fallback, Sign in with Apple, Google sign-in, phone OTP, invites with explicit Accept
 
 ## Repository layout
 
@@ -53,9 +53,11 @@ Production SMS needs:
 - `TWILIO_AUTH_TOKEN`
 - `TWILIO_FROM_NUMBER`
 
-APNs is optional in development and no-ops when unset. For Apple notifications set `APNS_KEY_ID`, `APNS_TEAM_ID`, and `APNS_KEY_P8`. The server sends `apns-topic` `com.rushilchopra.quickwalkietalkie` for iPhone/iPad tokens and `com.rushilchopra.quickwalkietalkie.watchkitapp` for Watch tokens. Sign in with Apple accepts both Apple bundle IDs.
+APNs is optional in development and no-ops when unset. For Apple notifications set `APNS_KEY_ID`, `APNS_TEAM_ID`, and `APNS_KEY_P8`. The server sends `apns-topic` `com.rushilchopra.quickwalkietalkie` for iPhone/iPad tokens and `com.rushilchopra.quickwalkietalkie.watchkitapp` for Watch tokens. Sign in with Apple accepts both Apple bundle IDs. When a contact sends a walkie, the server pushes `"<Name> sent you a walkie-talkie message"` immediately.
 
 Android push uses FCM HTTP v1 when `FCM_SERVICE_ACCOUNT_JSON` is set. If it is unset, Android registration still succeeds and the apps poll while open.
+
+The iPhone/iPad Google iOS OAuth client ID is `351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o.apps.googleusercontent.com`, with reversed URL scheme `com.googleusercontent.apps.351541500675-grqj6mpg2r25f3f4a0st7pmfe4rbm96o` in `iOS/Info.plist`. The backend accepts that iOS audience by default. Android and web Google client IDs still need to be created and set as `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`, and `GOOGLE_CLIENT_IDS`. Build Android with `GOOGLE_WEB_CLIENT_ID` set to the Web client ID.
 
 One account can register tokens for `ios`, `ipados`, `watchos`, and `android` at the same time.
 
@@ -109,20 +111,22 @@ GitHub Actions workflow `.github/workflows/android.yml` builds and uploads the d
 
 ## Using the app
 
-1. Sign in with Apple on Apple devices, or sign in with a phone number and the 6-digit code on every platform.
-2. If you used Apple, link a phone number in Settings so friends can find you.
-3. Tap **+**, pick a contact or type a number, and send an invite.
+1. Sign in with Apple or Google on Apple devices, Google or phone on Android, or a phone number and the 6-digit code on every platform.
+2. If you used Apple or Google, link a phone number in Settings so friends can find you.
+3. Tap **+**, pick a contact or type a number, and send an invite. On iPhone and iPad, Messages opens with the App Store link. On Android, the SMS composer opens with the Play Store and App Store links.
 4. The recipient must **Accept** before any audio can flow.
 5. Pick a recent contact and hold the large button to talk. Release to send.
-6. Open **Settings** for display name, Contacts, Invites, Sign Out, and Delete Account.
+6. Open History to replay missed walkies. Mute, nickname, or favorite a contact from the talk screen or Settings.
+7. Open **Settings** for display name, sound, haptics, Contacts, Invites, Sign Out, and Delete Account.
 
 App Review demo login, when configured on the server: `+15550100100` / `424242`.
 
 ## App Store checklist
 
 - [ ] Apple Developer App IDs `com.rushilchopra.quickwalkietalkie` and `com.rushilchopra.quickwalkietalkie.watchkitapp`, Team `SG4YJW2K5Z`, App Store Connect Apple ID `6849696694`
-- [ ] Sign in with Apple capability
-- [ ] Push Notifications capability; set `aps-environment` to `production` in the iOS and Watch entitlements before Archive
+- [ ] Sign in with Apple capability on `com.rushilchopra.quickwalkietalkie` and `com.rushilchopra.quickwalkietalkie.watchkitapp`
+- [ ] Push Notifications capability. Release/TestFlight builds use `aps-environment` `production`
+- [ ] Google OAuth client IDs if Google sign-in should appear as configured
 - [ ] Microphone and Contacts usage strings already in both Info.plists
 - [ ] `PrivacyInfo.xcprivacy` included
 - [ ] iPhone, iPad, and Watch icons included

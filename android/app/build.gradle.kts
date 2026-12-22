@@ -17,10 +17,11 @@ android {
         applicationId = "com.rushilchopra.quickwalkietalkie"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
+        versionCode = 4
         versionName = "1.0"
         buildConfigField("String", "API_BASE_URL", "\"https://quick-walkie-talkie.onrender.com\"")
         buildConfigField("boolean", "FIREBASE_CONFIGURED", googleServicesFile.exists().toString())
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${System.getenv("GOOGLE_WEB_CLIENT_ID") ?: ""}\"")
     }
 
     buildTypes {
@@ -62,5 +63,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging-ktx")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

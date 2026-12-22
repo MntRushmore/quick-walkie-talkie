@@ -7,7 +7,8 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { isSupportedClipMime, normalizeClipMime, playbackContentType } from "./clips.js";
 import { isValidPushToken, normalizePlatform, sendPushToUser, storedPushToken } from "./push.js";
 import { verifyAppleIdentityToken } from "./apple.js";
-import { loadConfig, type AppConfig } from "./config.js";
+import { verifyGoogleIdentityToken } from "./google.js";
+import { apnsEnabled, fcmEnabled, googleAuthEnabled, loadConfig, type AppConfig } from "./config.js";
 import { hashSecret, newId, newOtpCode, safeEqualHex } from "./crypto.js";
 import { WalkieDb, type InviteRow, type UserRow } from "./db.js";
 import { toE164 } from "./phone.js";
@@ -46,7 +47,14 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
   app.use(express.static(publicDir, { index: false, extensions: ["html"] }));
 
   app.get("/health", (_req, res) => {
-    res.json({ ok: true, name: "Quick Walkie Talkie" });
+    res.json({
+      ok: true,
+      name: "Quick Walkie Talkie",
+      appleSignIn: true,
+      googleSignIn: googleAuthEnabled(config),
+      apns: apnsEnabled(config),
+      fcm: fcmEnabled(config),
+    });
   });
 
   app.get("/", (_req, res) => {
@@ -76,6 +84,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       user = {
         id: newId(),
         apple_sub: null,
+        google_sub: null,
         phone_e164: phone,
         display_name: defaultName(phone),
         created_at: Date.now(),
@@ -90,14 +99,16 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
   app.post("/auth/apple", async (req, res) => {
     const identityToken = String(req.body?.identityToken ?? "");
     const fullName = typeof req.body?.fullName === "string" ? req.body.fullName.trim() : "";
+    const nonce = typeof req.body?.nonce === "string" ? req.body.nonce.trim() : "";
     if (!identityToken) return badRequest(res, "Missing Apple identity token.");
     try {
-      const identity = await verifyAppleIdentityToken(config, identityToken);
+      const identity = await verifyAppleIdentityToken(config, identityToken, nonce || undefined);
       let user = db.getUserByAppleSub(identity.sub);
       if (!user) {
         user = {
           id: newId(),
           apple_sub: identity.sub,
+          google_sub: null,
           phone_e164: null,
           display_name: fullName || "Quick Walkie Talkie User",
           created_at: Date.now(),
@@ -109,8 +120,42 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       }
       const token = await issueSession(config, db, user.id);
       res.json({ token, user: publicUser(user) });
-    } catch {
+    } catch (error) {
+      console.error("[quickwalkietalkie:apple] identity token rejected", error instanceof Error ? error.message : error);
       unauthorized(res, "Apple sign-in could not be verified.");
+    }
+  });
+
+  app.post("/auth/google", async (req, res) => {
+    const identityToken = String(req.body?.identityToken ?? req.body?.idToken ?? "");
+    const fullName = typeof req.body?.fullName === "string" ? req.body.fullName.trim() : "";
+    const nonce = typeof req.body?.nonce === "string" ? req.body.nonce.trim() : "";
+    if (!googleAuthEnabled(config)) {
+      return res.status(503).json({ error: "Google sign-in is not configured on the server." });
+    }
+    if (!identityToken) return badRequest(res, "Missing Google identity token.");
+    try {
+      const identity = await verifyGoogleIdentityToken(config, identityToken, nonce || undefined);
+      let user = db.getUserByGoogleSub(identity.sub);
+      if (!user) {
+        user = {
+          id: newId(),
+          apple_sub: null,
+          google_sub: identity.sub,
+          phone_e164: null,
+          display_name: fullName || identity.name || "Quick Walkie Talkie User",
+          created_at: Date.now(),
+        };
+        db.insertUser(user);
+      } else if ((fullName || identity.name) && user.display_name === "Quick Walkie Talkie User") {
+        db.updateUser(user.id, { display_name: fullName || identity.name || user.display_name });
+        user = db.getUser(user.id)!;
+      }
+      const token = await issueSession(config, db, user.id);
+      res.json({ token, user: publicUser(user) });
+    } catch (error) {
+      console.error("[quickwalkietalkie:google] identity token rejected", error instanceof Error ? error.message : error);
+      unauthorized(res, "Google sign-in could not be verified.");
     }
   });
 
@@ -271,12 +316,29 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
 
   app.get("/contacts", requireAuth, (req, res) => {
     const user = (req as AuthedRequest).user;
+    const unread = new Map(db.unreadCounts(user.id, Date.now()).map((row) => [row.from_user_id, Number(row.n)]));
+    const prefs = new Map(db.listContactPrefs(user.id).map((row) => [row.contact_id, row]));
     const contacts = db.listFriendIds(user.id).flatMap((id) => {
       const friend = db.getUser(id);
       if (!friend || db.eitherBlocked(user, friend)) return [];
-      return [publicContact(friend, hub.isOnline(friend.id))];
+      return [publicContact(friend, hub.isOnline(friend.id), prefs.get(id), unread.get(id) ?? 0)];
     });
     res.json({ contacts });
+  });
+
+  app.patch("/contacts/:userId", requireAuth, (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const otherId = req.params.userId;
+    const other = db.getUser(otherId);
+    if (!other || !db.areFriends(user.id, otherId)) return notFound(res, "Contact not found.");
+    const nicknameRaw = req.body?.nickname;
+    const nickname =
+      nicknameRaw === undefined ? undefined : nicknameRaw === null ? null : String(nicknameRaw).trim().slice(0, 40) || null;
+    const muted = typeof req.body?.muted === "boolean" ? req.body.muted : undefined;
+    const favorite = typeof req.body?.favorite === "boolean" ? req.body.favorite : undefined;
+    const pref = db.upsertContactPref(user.id, otherId, { nickname, muted, favorite });
+    const unread = db.unreadCounts(user.id, Date.now()).find((row) => row.from_user_id === otherId)?.n ?? 0;
+    res.json({ contact: publicContact(other, hub.isOnline(other.id), pref, unread) });
   });
 
   app.delete("/contacts/:userId", requireAuth, (req, res) => {
@@ -324,13 +386,26 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     const mime = typeof req.body?.mime === "string" ? req.body.mime : "audio/mp4";
     if (!isSupportedClipMime(mime)) return badRequest(res, "Audio must be M4A, MP4, or AAC.");
     const durationMs = Math.max(0, Math.min(20_000, Number(req.body?.durationMs ?? 0)));
-    const stored = await storeAndNotifyClip(user.id, toUserId, audio, mime, durationMs, true);
+    const nonce = typeof req.body?.clientNonce === "string" ? req.body.clientNonce.trim() : "";
+    const stored = await storeAndNotifyClip(user.id, toUserId, audio, mime, durationMs, true, nonce);
     if ("error" in stored) return res.status(stored.status).json({ error: stored.error });
-    res.status(201).json({ clip: stored.clip });
+    res.status(stored.duplicate ? 200 : 201).json({ clip: stored.clip });
+  });
+
+  app.get("/clips/history", requireAuth, (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const withUserId = String(req.query.withUserId ?? "");
+    if (!withUserId) return badRequest(res, "withUserId is required.");
+    if (!db.areFriends(user.id, withUserId) || db.eitherBlocked(user, db.getUser(withUserId)!)) {
+      return forbidden(res, "Walkie-talkie is only available after both people accept.");
+    }
+    const clips = db.listHistory(user.id, withUserId, Date.now()).map((clip) => publicClip(clip));
+    res.json({ clips });
   });
 
   app.get("/clips/inbox", requireAuth, (req, res) => {
     const user = (req as AuthedRequest).user;
+    db.markInboxDelivered(user.id, Date.now());
     const clips = db.listInbox(user.id, Date.now()).map((clip) => publicClip(clip));
     res.json({ clips });
   });
@@ -344,6 +419,9 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
   app.get("/clips/:id/audio", requireAuth, (req, res) => {
     const clip = authorizedClip(req, res);
     if (!clip) return;
+    if (clip.to_user_id === (req as AuthedRequest).user.id) {
+      db.markClipDelivered(clip.id, Date.now());
+    }
     try {
       const bytes = readFileSync(clip.path);
       res.setHeader("Content-Type", playbackContentType(clip.mime));
@@ -366,9 +444,9 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
   });
 
   const server = createServer(app);
-  const hub = attachRealtime(server, config, db, async (fromUserId, toUserId, audio, mime, durationMs) => {
+  const hub = attachRealtime(server, config, db, async (fromUserId, toUserId, audio, mime, durationMs, clientNonce) => {
     if (!audio) return null;
-    const stored = await storeAndNotifyClip(fromUserId, toUserId, audio, mime, durationMs, false);
+    const stored = await storeAndNotifyClip(fromUserId, toUserId, audio, mime, durationMs, false, clientNonce ?? "");
     return "clip" in stored ? stored.clip.id : null;
   });
 
@@ -441,12 +519,17 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     mime: string,
     durationMs: number,
     notifyRealtime: boolean,
-  ): Promise<{ clip: ReturnType<typeof publicClip> } | { error: string; status: number }> {
+    clientNonce = "",
+  ): Promise<{ clip: ReturnType<typeof publicClip>; duplicate?: boolean } | { error: string; status: number }> {
     const from = db.getUser(fromUserId);
     const to = db.getUser(toUserId);
     if (!from || !to) return { error: "Contact not found.", status: 404 };
     if (!db.areFriends(from.id, to.id) || db.eitherBlocked(from, to)) {
       return { error: "Walkie-talkie is only available after both people accept.", status: 403 };
+    }
+    if (clientNonce) {
+      const existing = db.getClipByNonce(from.id, clientNonce);
+      if (existing) return { clip: publicClip(existing), duplicate: true };
     }
     let bytes: Buffer;
     try {
@@ -476,6 +559,8 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       created_at: now,
       expires_at: now + config.clipTtlMs,
       played_at: null,
+      delivered_at: hub.isOnline(to.id) ? now : null,
+      client_nonce: clientNonce || null,
     });
 
     if (notifyRealtime) {
@@ -488,11 +573,11 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       });
     }
 
-    if (!hub.isOnline(to.id)) {
+    if (!db.isMuted(to.id, from.id)) {
       await sendPushToUser(config, db, to.id, {
         title: "Quick Walkie Talkie",
-        body: `${from.display_name} sent a walkie`,
-        data: { type: "clip", clipId: id, fromUserId: from.id },
+        body: `${from.display_name} sent you a walkie-talkie message`,
+        data: { type: "clip", clipId: id, fromUserId: from.id, fromName: from.display_name },
       });
     }
 
@@ -569,20 +654,41 @@ function publicUser(user: UserRow) {
     displayName: user.display_name,
     phone: user.phone_e164,
     hasApple: Boolean(user.apple_sub),
+    hasGoogle: Boolean(user.google_sub),
     needsPhone: !user.phone_e164,
   };
 }
 
-function publicContact(user: UserRow, online: boolean) {
+function publicContact(
+  user: UserRow,
+  online: boolean,
+  pref?: { nickname: string | null; muted: number; favorite: number },
+  unreadCount = 0,
+) {
   return {
     id: user.id,
-    displayName: user.display_name,
+    displayName: pref?.nickname || user.display_name,
+    legalName: user.display_name,
+    nickname: pref?.nickname ?? null,
     phone: user.phone_e164,
     online,
+    muted: Boolean(pref?.muted),
+    favorite: Boolean(pref?.favorite),
+    unreadCount,
   };
 }
 
-function publicClip(clip: { id: string; from_user_id: string; to_user_id: string; mime: string; duration_ms: number; created_at: number; expires_at: number }) {
+function publicClip(clip: {
+  id: string;
+  from_user_id: string;
+  to_user_id: string;
+  mime: string;
+  duration_ms: number;
+  created_at: number;
+  expires_at: number;
+  played_at?: number | null;
+  delivered_at?: number | null;
+}) {
   return {
     id: clip.id,
     fromUserId: clip.from_user_id,
@@ -591,6 +697,8 @@ function publicClip(clip: { id: string; from_user_id: string; to_user_id: string
     durationMs: clip.duration_ms,
     createdAt: clip.created_at,
     expiresAt: clip.expires_at,
+    playedAt: clip.played_at ?? null,
+    deliveredAt: clip.delivered_at ?? null,
   };
 }
 

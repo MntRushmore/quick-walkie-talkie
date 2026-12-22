@@ -5,6 +5,7 @@ import Database from "better-sqlite3";
 export type UserRow = {
   id: string;
   apple_sub: string | null;
+  google_sub: string | null;
   phone_e164: string | null;
   display_name: string;
   created_at: number;
@@ -38,6 +39,16 @@ export type ClipRow = {
   created_at: number;
   expires_at: number;
   played_at: number | null;
+  delivered_at: number | null;
+  client_nonce: string | null;
+};
+
+export type ContactPrefRow = {
+  user_id: string;
+  contact_id: string;
+  nickname: string | null;
+  muted: number;
+  favorite: number;
 };
 
 const SCHEMA = `
@@ -47,6 +58,7 @@ PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   apple_sub TEXT UNIQUE,
+  google_sub TEXT UNIQUE,
   phone_e164 TEXT UNIQUE,
   display_name TEXT NOT NULL,
   created_at INTEGER NOT NULL
@@ -121,14 +133,28 @@ CREATE TABLE IF NOT EXISTS voice_clips (
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   played_at INTEGER,
+  delivered_at INTEGER,
+  client_nonce TEXT,
   FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (to_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS contact_prefs (
+  user_id TEXT NOT NULL,
+  contact_id TEXT NOT NULL,
+  nickname TEXT,
+  muted INTEGER NOT NULL DEFAULT 0,
+  favorite INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, contact_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (contact_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_otp_phone ON otp_codes(phone_e164, created_at);
 CREATE INDEX IF NOT EXISTS idx_invites_to_user ON invites(to_user_id, status);
 CREATE INDEX IF NOT EXISTS idx_invites_to_phone ON invites(to_phone_e164, status);
 CREATE INDEX IF NOT EXISTS idx_clips_to ON voice_clips(to_user_id, expires_at);
+CREATE INDEX IF NOT EXISTS idx_clips_nonce ON voice_clips(from_user_id, client_nonce);
 `;
 
 export class WalkieDb {
@@ -145,10 +171,35 @@ export class WalkieDb {
   }
 
   private migrate(): void {
-    const columns = this.sqlite.prepare("PRAGMA table_info(devices)").all() as { name: string }[];
-    if (!columns.some((column) => column.name === "platform")) {
+    const deviceColumns = this.sqlite.prepare("PRAGMA table_info(devices)").all() as { name: string }[];
+    if (!deviceColumns.some((column) => column.name === "platform")) {
       this.sqlite.exec("ALTER TABLE devices ADD COLUMN platform TEXT NOT NULL DEFAULT 'watchos'");
     }
+    const userColumns = this.sqlite.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+    if (!userColumns.some((column) => column.name === "google_sub")) {
+      this.sqlite.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+      this.sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)");
+    }
+    const clipColumns = this.sqlite.prepare("PRAGMA table_info(voice_clips)").all() as { name: string }[];
+    if (!clipColumns.some((column) => column.name === "delivered_at")) {
+      this.sqlite.exec("ALTER TABLE voice_clips ADD COLUMN delivered_at INTEGER");
+    }
+    if (!clipColumns.some((column) => column.name === "client_nonce")) {
+      this.sqlite.exec("ALTER TABLE voice_clips ADD COLUMN client_nonce TEXT");
+      this.sqlite.exec("CREATE INDEX IF NOT EXISTS idx_clips_nonce ON voice_clips(from_user_id, client_nonce)");
+    }
+    this.sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS contact_prefs (
+        user_id TEXT NOT NULL,
+        contact_id TEXT NOT NULL,
+        nickname TEXT,
+        muted INTEGER NOT NULL DEFAULT 0,
+        favorite INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, contact_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (contact_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+    `);
   }
 
   close(): void {
@@ -173,24 +224,29 @@ export class WalkieDb {
     return this.sqlite.prepare("SELECT * FROM users WHERE apple_sub = ?").get(sub) as UserRow | undefined;
   }
 
+  getUserByGoogleSub(sub: string): UserRow | undefined {
+    return this.sqlite.prepare("SELECT * FROM users WHERE google_sub = ?").get(sub) as UserRow | undefined;
+  }
+
   insertUser(user: UserRow): void {
     this.sqlite
       .prepare(
-        "INSERT INTO users (id, apple_sub, phone_e164, display_name, created_at) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, apple_sub, google_sub, phone_e164, display_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
       )
-      .run(user.id, user.apple_sub, user.phone_e164, user.display_name, user.created_at);
+      .run(user.id, user.apple_sub, user.google_sub ?? null, user.phone_e164, user.display_name, user.created_at);
   }
 
   updateUser(
     id: string,
-    patch: Partial<Pick<UserRow, "apple_sub" | "phone_e164" | "display_name">>,
+    patch: Partial<Pick<UserRow, "apple_sub" | "google_sub" | "phone_e164" | "display_name">>,
   ): void {
     const current = this.getUser(id);
     if (!current) return;
     this.sqlite
-      .prepare("UPDATE users SET apple_sub = ?, phone_e164 = ?, display_name = ? WHERE id = ?")
+      .prepare("UPDATE users SET apple_sub = ?, google_sub = ?, phone_e164 = ?, display_name = ? WHERE id = ?")
       .run(
         patch.apple_sub === undefined ? current.apple_sub : patch.apple_sub,
+        patch.google_sub === undefined ? current.google_sub : patch.google_sub,
         patch.phone_e164 === undefined ? current.phone_e164 : patch.phone_e164,
         patch.display_name === undefined ? current.display_name : patch.display_name,
         id,
@@ -214,6 +270,7 @@ export class WalkieDb {
       this.sqlite.prepare("DELETE FROM otp_codes WHERE phone_e164 = ?").run(user.phone_e164);
     }
     this.sqlite.prepare("DELETE FROM blocks WHERE user_id = ? OR blocked_user_id = ?").run(id, id);
+    this.sqlite.prepare("DELETE FROM contact_prefs WHERE user_id = ? OR contact_id = ?").run(id, id);
     this.sqlite.prepare("DELETE FROM voice_clips WHERE from_user_id = ? OR to_user_id = ?").run(id, id);
     this.sqlite.prepare("DELETE FROM users WHERE id = ?").run(id);
   }
@@ -437,8 +494,8 @@ export class WalkieDb {
     this.sqlite
       .prepare(
         `INSERT INTO voice_clips
-         (id, from_user_id, to_user_id, mime, duration_ms, path, created_at, expires_at, played_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, from_user_id, to_user_id, mime, duration_ms, path, created_at, expires_at, played_at, delivered_at, client_nonce)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         clip.id,
@@ -450,7 +507,16 @@ export class WalkieDb {
         clip.created_at,
         clip.expires_at,
         clip.played_at,
+        clip.delivered_at ?? null,
+        clip.client_nonce ?? null,
       );
+  }
+
+  getClipByNonce(fromUserId: string, nonce: string): ClipRow | undefined {
+    if (!nonce) return undefined;
+    return this.sqlite
+      .prepare("SELECT * FROM voice_clips WHERE from_user_id = ? AND client_nonce = ? LIMIT 1")
+      .get(fromUserId, nonce) as ClipRow | undefined;
   }
 
   getClip(id: string): ClipRow | undefined {
@@ -465,8 +531,86 @@ export class WalkieDb {
       .all(userId, now) as ClipRow[];
   }
 
+  listHistory(userId: string, otherId: string, now: number): ClipRow[] {
+    return this.sqlite
+      .prepare(
+        `SELECT * FROM voice_clips
+         WHERE expires_at > ? AND (
+           (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)
+         )
+         ORDER BY created_at DESC
+         LIMIT 80`,
+      )
+      .all(now, userId, otherId, otherId, userId) as ClipRow[];
+  }
+
   markClipPlayed(id: string, playedAt: number): void {
-    this.sqlite.prepare("UPDATE voice_clips SET played_at = ? WHERE id = ?").run(playedAt, id);
+    this.sqlite
+      .prepare("UPDATE voice_clips SET played_at = ?, delivered_at = COALESCE(delivered_at, ?) WHERE id = ?")
+      .run(playedAt, playedAt, id);
+  }
+
+  markClipDelivered(id: string, deliveredAt: number): void {
+    this.sqlite
+      .prepare("UPDATE voice_clips SET delivered_at = COALESCE(delivered_at, ?) WHERE id = ?")
+      .run(deliveredAt, id);
+  }
+
+  markInboxDelivered(userId: string, deliveredAt: number): void {
+    this.sqlite
+      .prepare("UPDATE voice_clips SET delivered_at = COALESCE(delivered_at, ?) WHERE to_user_id = ? AND delivered_at IS NULL")
+      .run(deliveredAt, userId);
+  }
+
+  unreadCounts(userId: string, now: number): { from_user_id: string; n: number }[] {
+    return this.sqlite
+      .prepare(
+        `SELECT from_user_id, COUNT(*) AS n FROM voice_clips
+         WHERE to_user_id = ? AND expires_at > ? AND played_at IS NULL
+         GROUP BY from_user_id`,
+      )
+      .all(userId, now) as { from_user_id: string; n: number }[];
+  }
+
+  getContactPref(userId: string, contactId: string): ContactPrefRow | undefined {
+    return this.sqlite
+      .prepare("SELECT user_id, contact_id, nickname, muted, favorite FROM contact_prefs WHERE user_id = ? AND contact_id = ?")
+      .get(userId, contactId) as ContactPrefRow | undefined;
+  }
+
+  listContactPrefs(userId: string): ContactPrefRow[] {
+    return this.sqlite
+      .prepare("SELECT user_id, contact_id, nickname, muted, favorite FROM contact_prefs WHERE user_id = ?")
+      .all(userId) as ContactPrefRow[];
+  }
+
+  upsertContactPref(
+    userId: string,
+    contactId: string,
+    patch: { nickname?: string | null; muted?: boolean; favorite?: boolean },
+  ): ContactPrefRow {
+    const current = this.getContactPref(userId, contactId);
+    const nickname = patch.nickname === undefined ? (current?.nickname ?? null) : patch.nickname;
+    const muted = patch.muted === undefined ? Boolean(current?.muted) : patch.muted;
+    const favorite = patch.favorite === undefined ? Boolean(current?.favorite) : patch.favorite;
+    if (favorite) {
+      this.sqlite.prepare("UPDATE contact_prefs SET favorite = 0 WHERE user_id = ?").run(userId);
+    }
+    this.sqlite
+      .prepare(
+        `INSERT INTO contact_prefs (user_id, contact_id, nickname, muted, favorite)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, contact_id) DO UPDATE SET
+           nickname = excluded.nickname,
+           muted = excluded.muted,
+           favorite = excluded.favorite`,
+      )
+      .run(userId, contactId, nickname, muted ? 1 : 0, favorite ? 1 : 0);
+    return this.getContactPref(userId, contactId)!;
+  }
+
+  isMuted(userId: string, contactId: string): boolean {
+    return Boolean(this.getContactPref(userId, contactId)?.muted);
   }
 
   expiredClips(now: number): ClipRow[] {

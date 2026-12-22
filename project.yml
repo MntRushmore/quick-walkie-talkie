@@ -45,14 +45,18 @@ targets:
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "4"
+        APS_ENVIRONMENT: development
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    configs:
+      Release:
+        APS_ENVIRONMENT: production
     info:
       path: iOS/Info.plist
       properties:
         CFBundleDisplayName: Quick Walkie Talkie
         ITSAppUsesNonExemptEncryption: false
-        NSContactsUsageDescription: Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.
+        NSContactsUsageDescription: Quick Walkie Talkie uses Contacts so you can pick someone to invite and send them a Messages invitation to download the app.
         NSMicrophoneUsageDescription: Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.
         UIBackgroundModes:
           - remote-notification
@@ -81,14 +85,18 @@ targets:
         SKIP_INSTALL: YES
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "4"
+        APS_ENVIRONMENT: development
         WATCHOS_DEPLOYMENT_TARGET: "10.0"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    configs:
+      Release:
+        APS_ENVIRONMENT: production
     info:
       path: QuickWalkieTalkie/Info.plist
       properties:
         CFBundleDisplayName: Quick Walkie Talkie
-        NSContactsUsageDescription: Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.
+        NSContactsUsageDescription: Quick Walkie Talkie uses Contacts so you can pick someone to invite and send them a Messages invitation to download the app.
         NSMicrophoneUsageDescription: Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.
         WKApplication: true
         WKRunsIndependentlyOfCompanionApp: true
