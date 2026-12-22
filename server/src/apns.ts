@@ -1,34 +1,19 @@
 import { connect } from "node:http2";
 import { importPKCS8, SignJWT } from "jose";
 import type { AppConfig } from "./config.js";
-import { apnsEnabled } from "./config.js";
-import type { WalkieDb } from "./db.js";
-
-type PushPayload = {
-  title: string;
-  body: string;
-  data: Record<string, string>;
-};
+import type { PushPayload } from "./push-types.js";
 
 let cachedToken: { jwt: string; createdAt: number } | null = null;
 
-export async function sendPushToUser(
+export async function sendApns(
   config: AppConfig,
-  db: WalkieDb,
-  userId: string,
+  deviceToken: string,
+  topic: string,
   payload: PushPayload,
 ): Promise<void> {
-  if (!apnsEnabled(config)) {
-    console.log(`[quickwalkietalkie:apns:dev] skip push to ${userId}: ${payload.body}`);
-    return;
-  }
-
-  const tokens = db.listDeviceTokens(userId);
-  if (tokens.length === 0) return;
-
   try {
     const jwt = await apnsJwt(config);
-    await Promise.all(tokens.map((token) => sendOne(config, jwt, token, payload)));
+    await sendOne(config, jwt, deviceToken, topic, payload);
   } catch (error) {
     console.error("[quickwalkietalkie:apns] failed to send push", error);
   }
@@ -49,7 +34,13 @@ async function apnsJwt(config: AppConfig): Promise<string> {
   return jwt;
 }
 
-function sendOne(config: AppConfig, jwt: string, deviceToken: string, payload: PushPayload): Promise<void> {
+function sendOne(
+  config: AppConfig,
+  jwt: string,
+  deviceToken: string,
+  topic: string,
+  payload: PushPayload,
+): Promise<void> {
   const host = config.apnsProduction ? "https://api.push.apple.com" : "https://api.sandbox.push.apple.com";
   const body = JSON.stringify({
     aps: {
@@ -71,7 +62,7 @@ function sendOne(config: AppConfig, jwt: string, deviceToken: string, payload: P
       ":method": "POST",
       ":path": `/3/device/${deviceToken}`,
       authorization: `bearer ${jwt}`,
-      "apns-topic": config.apnsTopic,
+      "apns-topic": topic,
       "apns-push-type": "alert",
       "apns-priority": "10",
       "content-type": "application/json",

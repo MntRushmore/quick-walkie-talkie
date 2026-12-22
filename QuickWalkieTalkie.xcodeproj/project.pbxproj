@@ -7,29 +7,49 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		54284FBBA3376010B665BDDE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 537B91067A81F5EA9D0A5916 /* AppDelegate.swift */; };
-		FE719ABB8641E1FBD7F828F9 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1743AA1A2E6F181CEF40435 /* Config.swift */; };
-		14FC3B80D99EBF77D4581025 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C9E0DFA5193093E4494F7F2 /* Models.swift */; };
-		2C8A7F3AD07ED38AC7EFAB5B /* QuickWalkieTalkieApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9CD6D56FA370230930A4C02 /* QuickWalkieTalkieApp.swift */; };
-		E1E0C4250F27B1D71608D493 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D840B4CD0B9D8110D7B94E /* APIClient.swift */; };
-		6E80AF240CAE737C76717733 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86755E282E681B900A6728E2 /* AppModel.swift */; };
-		0C1274DBA4779EB83F3B4998 /* AudioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E884000B3015438B4311DD15 /* AudioService.swift */; };
-		FF4BDD59D9D0FA2F70C8C234 /* ContactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F860F8143D9799D343BFEEA /* ContactsService.swift */; };
-		AC91F89DF27FC8A8881D55A1 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8131A317030C2EAA4E9D5D /* Haptics.swift */; };
-		6A67BB5F9BDAA95113AE13C6 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BCBF50DACE8AFADF96FF21F /* KeychainStore.swift */; };
-		19C734D339BD7925F1320400 /* PhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34CD21F92BCE5647354746E8 /* PhoneNumber.swift */; };
-		6A294802C3D03D1FA91EF4C2 /* RealtimeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3735F5B80EF530354D65D25C /* RealtimeClient.swift */; };
-		8701CB406016129BBE36FF1A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C16F3B39219BD356AA89B479 /* Theme.swift */; };
-		E176CD54683B82D8F5F73895 /* AddContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9F38AB87F8493704E3BDF6 /* AddContactView.swift */; };
-		C694AFA03963AAFF5A839D9C /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03F7BA18161793A01EBF5153 /* AuthView.swift */; };
-		74087DB7B87FABADABC9A040 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 460D6EBD976E3672108247BC /* HomeView.swift */; };
-		2BEE95152B17A7D255654F06 /* OTPView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A36F6F46314D6799A2605E6 /* OTPView.swift */; };
-		E9BF9DE87782D76FAF9F5DE3 /* PhoneKeypadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF708BB1092DC8D548767C86 /* PhoneKeypadView.swift */; };
-		91F709541715335023F1DA7E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D301DC4A459B5407FB91072E /* RootView.swift */; };
-		568A0D9A429330C5A5BF2315 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C969E66F41163C1BB400F4 /* SettingsView.swift */; };
-		6EEED68A8E160681B3FF2EEB /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1356929CBED8BA2BA5BF64DD /* TalkView.swift */; };
-		270B53FEDD0E9E381315F6FF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */; };
-		BD5F09F672859E0CAE175847 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */; };
+		B55A6727C92C4CC5695AD8D0 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7229CDC08ADDA4323DA42F71 /* AppDelegate.swift */; };
+		FD0A5E196AEE383C7574D0E2 /* QuickWalkieTalkieApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FAB89FB5C1C1D43856BD1CE /* QuickWalkieTalkieApp.swift */; };
+		70797DEDBE3D45F534CAE447 /* AddContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E2ACCCEA2F59EA975EE931 /* AddContactView.swift */; };
+		AF55CF0D992F304066EF6214 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30E9D937BFC97D3C6505BAE /* AuthView.swift */; };
+		B2385451C5CF46186AE4CFCD /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7462E274D9B9BA638B27FB22 /* HomeView.swift */; };
+		067A6118BD44EDEC937D8A21 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11317362B55882DB907395BE /* RootView.swift */; };
+		65550A129F3747F0DA3499F3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89674464BCEEC0A32A75E754 /* SettingsView.swift */; };
+		24B154DC859117300DE6D6BC /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 811142DD648077A2857B3BE2 /* Config.swift */; };
+		C9EC493F87563AB5EE02A41B /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20280489CD5DD13B6DDDD3E3 /* Models.swift */; };
+		A15992BFC3D80E98DA11784E /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9418D0F7EC208F12A435E0E8 /* APIClient.swift */; };
+		6C8EA56AE564F1A6B292F510 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B792A20BE8DE7B909D492882 /* AppModel.swift */; };
+		BC8A14A6B0569D47FEE1C713 /* AudioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E28DE7CC0EFEA9747288CD /* AudioService.swift */; };
+		7DB42F6450006E31F2F773A4 /* ContactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 162D0AB986C29FC654BE45BD /* ContactsService.swift */; };
+		C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3E08D736F5C25A47D9382F /* Haptics.swift */; };
+		6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */; };
+		847806269D72103FE3875B71 /* PhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */; };
+		49D984F44F8B7D98EF6A08B3 /* RealtimeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72DE3243E5257DA318F12B90 /* RealtimeClient.swift */; };
+		3FDD978E424EC100A2ACAEF3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C393E1F09E3E4CB023B74A /* Theme.swift */; };
+		0D63F8FBE5923507832E6BA2 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 537B91067A81F5EA9D0A5916 /* AppDelegate.swift */; };
+		B4CADE7AB705D874BEA4CF11 /* QuickWalkieTalkieApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9CD6D56FA370230930A4C02 /* QuickWalkieTalkieApp.swift */; };
+		2B745859CE03F6DBC04E5CF6 /* AddContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9F38AB87F8493704E3BDF6 /* AddContactView.swift */; };
+		4DB4B85A247DD385D40995E8 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03F7BA18161793A01EBF5153 /* AuthView.swift */; };
+		187148311A2169F050F230A9 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 460D6EBD976E3672108247BC /* HomeView.swift */; };
+		49BA484D07F92430ED044401 /* OTPView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A36F6F46314D6799A2605E6 /* OTPView.swift */; };
+		134EEFFEA1F72A20532119B7 /* PhoneKeypadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF708BB1092DC8D548767C86 /* PhoneKeypadView.swift */; };
+		1EBC274F6EABA688056CDA0C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D301DC4A459B5407FB91072E /* RootView.swift */; };
+		C84DFF6528123496364EDFB1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C969E66F41163C1BB400F4 /* SettingsView.swift */; };
+		4048A8CD6EB237A927074A20 /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1356929CBED8BA2BA5BF64DD /* TalkView.swift */; };
+		CF1C47BF584B154210D28CA3 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 811142DD648077A2857B3BE2 /* Config.swift */; };
+		D1F155EC48F97919787E0EEF /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20280489CD5DD13B6DDDD3E3 /* Models.swift */; };
+		8A197D20653303334365B1C2 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9418D0F7EC208F12A435E0E8 /* APIClient.swift */; };
+		A43D43302D301CB76A3E7C37 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B792A20BE8DE7B909D492882 /* AppModel.swift */; };
+		7F310AA351E61CCC4C83B43F /* AudioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E28DE7CC0EFEA9747288CD /* AudioService.swift */; };
+		ABDE62ED7586AB36EB4CE2FD /* ContactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 162D0AB986C29FC654BE45BD /* ContactsService.swift */; };
+		6C43C64DB54ED99E8F33DBA1 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3E08D736F5C25A47D9382F /* Haptics.swift */; };
+		ED1050A9426942595338AF54 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */; };
+		FDDBC375300D8412D98B84D4 /* PhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */; };
+		E90F73D42DC2B137DE4CE5D6 /* RealtimeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72DE3243E5257DA318F12B90 /* RealtimeClient.swift */; };
+		C10C215FD818976C43C8F683 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C393E1F09E3E4CB023B74A /* Theme.swift */; };
+		2C06E5F77AABC502D499F7B3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D15871F7272B30A9B4E7DA80 /* Assets.xcassets */; };
+		322E749DB0ED5B386438861F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EA26B2877B94D2355B27CF2D /* PrivacyInfo.xcprivacy */; };
+		7382E11A926CE8D6EB504434 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */; };
+		3F224A52C7666804B6733E10 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */; };
 		7395CD3B076723358C708BE0 /* QuickWalkieTalkie Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -38,7 +58,7 @@
 			isa = PBXContainerItemProxy;
 			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 0E8A3AD980EC179856012B7E;
+			remoteGlobalIDString = 1A474AE34889CC14CF6F3AA7;
 			remoteInfo = "QuickWalkieTalkie Watch App";
 		};
 /* End PBXContainerItemProxy section */
@@ -58,19 +78,26 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		811142DD648077A2857B3BE2 /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
+		20280489CD5DD13B6DDDD3E3 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		9418D0F7EC208F12A435E0E8 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		B792A20BE8DE7B909D492882 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		31E28DE7CC0EFEA9747288CD /* AudioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioService.swift; sourceTree = "<group>"; };
+		162D0AB986C29FC654BE45BD /* ContactsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsService.swift; sourceTree = "<group>"; };
+		EC3E08D736F5C25A47D9382F /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNumber.swift; sourceTree = "<group>"; };
+		72DE3243E5257DA318F12B90 /* RealtimeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeClient.swift; sourceTree = "<group>"; };
+		28C393E1F09E3E4CB023B74A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		7229CDC08ADDA4323DA42F71 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		0FAB89FB5C1C1D43856BD1CE /* QuickWalkieTalkieApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickWalkieTalkieApp.swift; sourceTree = "<group>"; };
+		B8E2ACCCEA2F59EA975EE931 /* AddContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContactView.swift; sourceTree = "<group>"; };
+		D30E9D937BFC97D3C6505BAE /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
+		7462E274D9B9BA638B27FB22 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		11317362B55882DB907395BE /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		89674464BCEEC0A32A75E754 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		537B91067A81F5EA9D0A5916 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
-		C1743AA1A2E6F181CEF40435 /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
-		3C9E0DFA5193093E4494F7F2 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		D9CD6D56FA370230930A4C02 /* QuickWalkieTalkieApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickWalkieTalkieApp.swift; sourceTree = "<group>"; };
-		78D840B4CD0B9D8110D7B94E /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
-		86755E282E681B900A6728E2 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
-		E884000B3015438B4311DD15 /* AudioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioService.swift; sourceTree = "<group>"; };
-		6F860F8143D9799D343BFEEA /* ContactsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsService.swift; sourceTree = "<group>"; };
-		1F8131A317030C2EAA4E9D5D /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
-		1BCBF50DACE8AFADF96FF21F /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
-		34CD21F92BCE5647354746E8 /* PhoneNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNumber.swift; sourceTree = "<group>"; };
-		3735F5B80EF530354D65D25C /* RealtimeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeClient.swift; sourceTree = "<group>"; };
-		C16F3B39219BD356AA89B479 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		5C9F38AB87F8493704E3BDF6 /* AddContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContactView.swift; sourceTree = "<group>"; };
 		03F7BA18161793A01EBF5153 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
 		460D6EBD976E3672108247BC /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -79,16 +106,27 @@
 		D301DC4A459B5407FB91072E /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		05C969E66F41163C1BB400F4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		1356929CBED8BA2BA5BF64DD /* TalkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkView.swift; sourceTree = "<group>"; };
+		D15871F7272B30A9B4E7DA80 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EA26B2877B94D2355B27CF2D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C17582290EF526FE59E6BEA0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		40A7A8C36477437F9B5CEFF1 /* QuickWalkieTalkie.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuickWalkieTalkie.entitlements; sourceTree = "<group>"; };
 		07B3990B1DA6867D982FBA35 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		804A5420486C8F4576CF0A6E /* QuickWalkieTalkie.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuickWalkieTalkie.entitlements; sourceTree = "<group>"; };
 		ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "QuickWalkieTalkie Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		159975206AF86F3552D94D22 /* QuickWalkieTalkie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickWalkieTalkie.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		57157261AC48F9302A3B476E /* QuickWalkieTalkie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickWalkieTalkie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		7561BFB015D8F536760CB671 /* Frameworks */ = {
+		A4FB71277C7E6D6E3B753578 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C8EF3F76D2D964208BB74EEC /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -101,7 +139,9 @@
 		ADCF10F76EBF2A74473E9DC4 = {
 			isa = PBXGroup;
 			children = (
-				CF8D0BD4B75E8C2C174692A5 /* QuickWalkieTalkie */,
+				DDA906E27266844BA76E3640 /* iOS */,
+				A53D0188F2A642D4D22C8A41 /* QuickWalkieTalkie */,
+				44C7E229889FE9D1BB841A79 /* Shared */,
 				00C45FD35CB0F9C5F764F070 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -109,54 +149,53 @@
 		00C45FD35CB0F9C5F764F070 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				159975206AF86F3552D94D22 /* QuickWalkieTalkie.app */,
+				57157261AC48F9302A3B476E /* QuickWalkieTalkie.app */,
 				ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		CF8D0BD4B75E8C2C174692A5 /* QuickWalkieTalkie */ = {
+		DDA906E27266844BA76E3640 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				7229CDC08ADDA4323DA42F71 /* AppDelegate.swift */,
+				0FAB89FB5C1C1D43856BD1CE /* QuickWalkieTalkieApp.swift */,
+				D15871F7272B30A9B4E7DA80 /* Assets.xcassets */,
+				EA26B2877B94D2355B27CF2D /* PrivacyInfo.xcprivacy */,
+				C17582290EF526FE59E6BEA0 /* Info.plist */,
+				40A7A8C36477437F9B5CEFF1 /* QuickWalkieTalkie.entitlements */,
+				86B0CACA4085262103E14DBC /* Views */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		86B0CACA4085262103E14DBC /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				B8E2ACCCEA2F59EA975EE931 /* AddContactView.swift */,
+				D30E9D937BFC97D3C6505BAE /* AuthView.swift */,
+				7462E274D9B9BA638B27FB22 /* HomeView.swift */,
+				11317362B55882DB907395BE /* RootView.swift */,
+				89674464BCEEC0A32A75E754 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A53D0188F2A642D4D22C8A41 /* QuickWalkieTalkie */ = {
 			isa = PBXGroup;
 			children = (
 				537B91067A81F5EA9D0A5916 /* AppDelegate.swift */,
-				C1743AA1A2E6F181CEF40435 /* Config.swift */,
 				D9CD6D56FA370230930A4C02 /* QuickWalkieTalkieApp.swift */,
-				C16F3B39219BD356AA89B479 /* Theme.swift */,
 				3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */,
 				172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */,
 				07B3990B1DA6867D982FBA35 /* Info.plist */,
 				804A5420486C8F4576CF0A6E /* QuickWalkieTalkie.entitlements */,
-				BF657CFE8769AAE6C0570C29 /* Models */,
-				6EE67047A4B2648DDBB08231 /* Services */,
-				58492F208780FA5EF3807E8F /* Views */,
+				E41242330013E0E095D441A5 /* Views */,
 			);
 			path = QuickWalkieTalkie;
 			sourceTree = "<group>";
 		};
-		BF657CFE8769AAE6C0570C29 /* Models */ = {
-			isa = PBXGroup;
-			children = (
-				3C9E0DFA5193093E4494F7F2 /* Models.swift */,
-			);
-			path = Models;
-			sourceTree = "<group>";
-		};
-		6EE67047A4B2648DDBB08231 /* Services */ = {
-			isa = PBXGroup;
-			children = (
-				78D840B4CD0B9D8110D7B94E /* APIClient.swift */,
-				86755E282E681B900A6728E2 /* AppModel.swift */,
-				E884000B3015438B4311DD15 /* AudioService.swift */,
-				6F860F8143D9799D343BFEEA /* ContactsService.swift */,
-				1F8131A317030C2EAA4E9D5D /* Haptics.swift */,
-				1BCBF50DACE8AFADF96FF21F /* KeychainStore.swift */,
-				34CD21F92BCE5647354746E8 /* PhoneNumber.swift */,
-				3735F5B80EF530354D65D25C /* RealtimeClient.swift */,
-			);
-			path = Services;
-			sourceTree = "<group>";
-		};
-		58492F208780FA5EF3807E8F /* Views */ = {
+		E41242330013E0E095D441A5 /* Views */ = {
 			isa = PBXGroup;
 			children = (
 				5C9F38AB87F8493704E3BDF6 /* AddContactView.swift */,
@@ -171,13 +210,50 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
+		44C7E229889FE9D1BB841A79 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				811142DD648077A2857B3BE2 /* Config.swift */,
+				28C393E1F09E3E4CB023B74A /* Theme.swift */,
+				DD17B9C47C1350326B7C80EB /* Models */,
+				E51AC5E080ACEC9CF14DB2B0 /* Services */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		DD17B9C47C1350326B7C80EB /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				20280489CD5DD13B6DDDD3E3 /* Models.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		E51AC5E080ACEC9CF14DB2B0 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				9418D0F7EC208F12A435E0E8 /* APIClient.swift */,
+				B792A20BE8DE7B909D492882 /* AppModel.swift */,
+				31E28DE7CC0EFEA9747288CD /* AudioService.swift */,
+				162D0AB986C29FC654BE45BD /* ContactsService.swift */,
+				EC3E08D736F5C25A47D9382F /* Haptics.swift */,
+				5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */,
+				CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */,
+				72DE3243E5257DA318F12B90 /* RealtimeClient.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		293DE64CB70106D2A4B0A8EB /* QuickWalkieTalkie */ = {
+		DAC66DDE62B7AF323A0B53C2 /* QuickWalkieTalkie */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 4C99F914BD84B7D05842E222 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
+			buildConfigurationList = 1DF7C7E18FE198C3488C4BD9 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
 			buildPhases = (
+				6D4FEF11786AA9D46AC9F9B6 /* Sources */,
+				A4FB71277C7E6D6E3B753578 /* Frameworks */,
+				37EA9A4F4CCEEEDEE65ACFC3 /* Resources */,
 				2F933BA841895383DA49EE9D /* Embed Watch Content */,
 			);
 			buildRules = (
@@ -187,16 +263,16 @@
 			);
 			name = QuickWalkieTalkie;
 			productName = QuickWalkieTalkie;
-			productReference = 159975206AF86F3552D94D22 /* QuickWalkieTalkie.app */;
-			productType = "com.apple.product-type.application.watchapp2-container";
+			productReference = 57157261AC48F9302A3B476E /* QuickWalkieTalkie.app */;
+			productType = "com.apple.product-type.application";
 		};
-		0E8A3AD980EC179856012B7E /* QuickWalkieTalkie Watch App */ = {
+		1A474AE34889CC14CF6F3AA7 /* QuickWalkieTalkie Watch App */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = CA4F39FAAB29E3FDC0219096 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */;
+			buildConfigurationList = 2F0D5BD118B3A74DC445A16E /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */;
 			buildPhases = (
-				BCE16DD0260827ECF338C787 /* Sources */,
-				7561BFB015D8F536760CB671 /* Frameworks */,
-				0189424A5A60FED329FA868E /* Resources */,
+				547502D44C5FD9FF9946E0B9 /* Sources */,
+				C8EF3F76D2D964208BB74EEC /* Frameworks */,
+				9D51BF5B3739405F356181F4 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -217,10 +293,10 @@
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
-					293DE64CB70106D2A4B0A8EB = {
+					DAC66DDE62B7AF323A0B53C2 = {
 						CreatedOnToolsVersion = 15.0;
 					};
-					0E8A3AD980EC179856012B7E = {
+					1A474AE34889CC14CF6F3AA7 = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
@@ -238,50 +314,84 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				293DE64CB70106D2A4B0A8EB /* QuickWalkieTalkie */,
-				0E8A3AD980EC179856012B7E /* QuickWalkieTalkie Watch App */,
+				DAC66DDE62B7AF323A0B53C2 /* QuickWalkieTalkie */,
+				1A474AE34889CC14CF6F3AA7 /* QuickWalkieTalkie Watch App */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		0189424A5A60FED329FA868E /* Resources */ = {
+		37EA9A4F4CCEEEDEE65ACFC3 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				270B53FEDD0E9E381315F6FF /* Assets.xcassets in Resources */,
-				BD5F09F672859E0CAE175847 /* PrivacyInfo.xcprivacy in Resources */,
+				2C06E5F77AABC502D499F7B3 /* Assets.xcassets in Resources */,
+				322E749DB0ED5B386438861F /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9D51BF5B3739405F356181F4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7382E11A926CE8D6EB504434 /* Assets.xcassets in Resources */,
+				3F224A52C7666804B6733E10 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		BCE16DD0260827ECF338C787 /* Sources */ = {
+		6D4FEF11786AA9D46AC9F9B6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				54284FBBA3376010B665BDDE /* AppDelegate.swift in Sources */,
-				FE719ABB8641E1FBD7F828F9 /* Config.swift in Sources */,
-				14FC3B80D99EBF77D4581025 /* Models.swift in Sources */,
-				2C8A7F3AD07ED38AC7EFAB5B /* QuickWalkieTalkieApp.swift in Sources */,
-				E1E0C4250F27B1D71608D493 /* APIClient.swift in Sources */,
-				6E80AF240CAE737C76717733 /* AppModel.swift in Sources */,
-				0C1274DBA4779EB83F3B4998 /* AudioService.swift in Sources */,
-				FF4BDD59D9D0FA2F70C8C234 /* ContactsService.swift in Sources */,
-				AC91F89DF27FC8A8881D55A1 /* Haptics.swift in Sources */,
-				6A67BB5F9BDAA95113AE13C6 /* KeychainStore.swift in Sources */,
-				19C734D339BD7925F1320400 /* PhoneNumber.swift in Sources */,
-				6A294802C3D03D1FA91EF4C2 /* RealtimeClient.swift in Sources */,
-				8701CB406016129BBE36FF1A /* Theme.swift in Sources */,
-				E176CD54683B82D8F5F73895 /* AddContactView.swift in Sources */,
-				C694AFA03963AAFF5A839D9C /* AuthView.swift in Sources */,
-				74087DB7B87FABADABC9A040 /* HomeView.swift in Sources */,
-				2BEE95152B17A7D255654F06 /* OTPView.swift in Sources */,
-				E9BF9DE87782D76FAF9F5DE3 /* PhoneKeypadView.swift in Sources */,
-				91F709541715335023F1DA7E /* RootView.swift in Sources */,
-				568A0D9A429330C5A5BF2315 /* SettingsView.swift in Sources */,
-				6EEED68A8E160681B3FF2EEB /* TalkView.swift in Sources */,
+				B55A6727C92C4CC5695AD8D0 /* AppDelegate.swift in Sources */,
+				FD0A5E196AEE383C7574D0E2 /* QuickWalkieTalkieApp.swift in Sources */,
+				70797DEDBE3D45F534CAE447 /* AddContactView.swift in Sources */,
+				AF55CF0D992F304066EF6214 /* AuthView.swift in Sources */,
+				B2385451C5CF46186AE4CFCD /* HomeView.swift in Sources */,
+				067A6118BD44EDEC937D8A21 /* RootView.swift in Sources */,
+				65550A129F3747F0DA3499F3 /* SettingsView.swift in Sources */,
+				24B154DC859117300DE6D6BC /* Config.swift in Sources */,
+				C9EC493F87563AB5EE02A41B /* Models.swift in Sources */,
+				A15992BFC3D80E98DA11784E /* APIClient.swift in Sources */,
+				6C8EA56AE564F1A6B292F510 /* AppModel.swift in Sources */,
+				BC8A14A6B0569D47FEE1C713 /* AudioService.swift in Sources */,
+				7DB42F6450006E31F2F773A4 /* ContactsService.swift in Sources */,
+				C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */,
+				6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */,
+				847806269D72103FE3875B71 /* PhoneNumber.swift in Sources */,
+				49D984F44F8B7D98EF6A08B3 /* RealtimeClient.swift in Sources */,
+				3FDD978E424EC100A2ACAEF3 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		547502D44C5FD9FF9946E0B9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0D63F8FBE5923507832E6BA2 /* AppDelegate.swift in Sources */,
+				B4CADE7AB705D874BEA4CF11 /* QuickWalkieTalkieApp.swift in Sources */,
+				2B745859CE03F6DBC04E5CF6 /* AddContactView.swift in Sources */,
+				4DB4B85A247DD385D40995E8 /* AuthView.swift in Sources */,
+				187148311A2169F050F230A9 /* HomeView.swift in Sources */,
+				49BA484D07F92430ED044401 /* OTPView.swift in Sources */,
+				134EEFFEA1F72A20532119B7 /* PhoneKeypadView.swift in Sources */,
+				1EBC274F6EABA688056CDA0C /* RootView.swift in Sources */,
+				C84DFF6528123496364EDFB1 /* SettingsView.swift in Sources */,
+				4048A8CD6EB237A927074A20 /* TalkView.swift in Sources */,
+				CF1C47BF584B154210D28CA3 /* Config.swift in Sources */,
+				D1F155EC48F97919787E0EEF /* Models.swift in Sources */,
+				8A197D20653303334365B1C2 /* APIClient.swift in Sources */,
+				A43D43302D301CB76A3E7C37 /* AppModel.swift in Sources */,
+				7F310AA351E61CCC4C83B43F /* AudioService.swift in Sources */,
+				ABDE62ED7586AB36EB4CE2FD /* ContactsService.swift in Sources */,
+				6C43C64DB54ED99E8F33DBA1 /* Haptics.swift in Sources */,
+				ED1050A9426942595338AF54 /* KeychainStore.swift in Sources */,
+				FDDBC375300D8412D98B84D4 /* PhoneNumber.swift in Sources */,
+				E90F73D42DC2B137DE4CE5D6 /* RealtimeClient.swift in Sources */,
+				C10C215FD818976C43C8F683 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -290,7 +400,7 @@
 /* Begin PBXTargetDependency section */
 		4D6FC66A63FC28E93730BC03 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 0E8A3AD980EC179856012B7E /* QuickWalkieTalkie Watch App */;
+			target = 1A474AE34889CC14CF6F3AA7 /* QuickWalkieTalkie Watch App */;
 			targetProxy = FB3FFD61B7D6B9712B621E64 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -333,53 +443,63 @@
 			};
 			name = Release;
 		};
-		BF9C8707D6FEB96539452C0A /* Debug */ = {
+		FF3C7604D79027D900F90770 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
 				PRODUCT_NAME = QuickWalkieTalkie;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
-		F9A841E7B88E24A0B73E8587 /* Release */ = {
+		B4D4ECA8A25016F99F295E2C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
 				PRODUCT_NAME = QuickWalkieTalkie;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
-		33F0C6CCEF74F8BF16BB4617 /* Debug */ = {
+		850679A9823E084D70F3D5D2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -388,7 +508,7 @@
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = QuickWalkieTalkie/Info.plist;
@@ -406,7 +526,7 @@
 			};
 			name = Debug;
 		};
-		A7FBA4F38FC1C6EE9D9D943B /* Release */ = {
+		F56BC71A56407D8E009B0838 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -415,7 +535,7 @@
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = QuickWalkieTalkie/Info.plist;
@@ -445,20 +565,20 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		4C99F914BD84B7D05842E222 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {
+		1DF7C7E18FE198C3488C4BD9 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				BF9C8707D6FEB96539452C0A /* Debug */,
-				F9A841E7B88E24A0B73E8587 /* Release */,
+				FF3C7604D79027D900F90770 /* Debug */,
+				B4D4ECA8A25016F99F295E2C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		CA4F39FAAB29E3FDC0219096 /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */ = {
+		2F0D5BD118B3A74DC445A16E /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				33F0C6CCEF74F8BF16BB4617 /* Debug */,
-				A7FBA4F38FC1C6EE9D9D943B /* Release */,
+				850679A9823E084D70F3D5D2 /* Debug */,
+				F56BC71A56407D8E009B0838 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

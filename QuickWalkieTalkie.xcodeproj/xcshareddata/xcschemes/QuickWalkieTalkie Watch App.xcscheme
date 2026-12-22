@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "0E8A3AD980EC179856012B7E"
+               BlueprintIdentifier = "1A474AE34889CC14CF6F3AA7"
                BuildableName = "QuickWalkieTalkie Watch App.app"
                BlueprintName = "QuickWalkieTalkie Watch App"
                ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">
@@ -42,7 +42,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "0E8A3AD980EC179856012B7E"
+            BlueprintIdentifier = "1A474AE34889CC14CF6F3AA7"
             BuildableName = "QuickWalkieTalkie Watch App.app"
             BlueprintName = "QuickWalkieTalkie Watch App"
             ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">
@@ -59,7 +59,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "0E8A3AD980EC179856012B7E"
+            BlueprintIdentifier = "1A474AE34889CC14CF6F3AA7"
             BuildableName = "QuickWalkieTalkie Watch App.app"
             BlueprintName = "QuickWalkieTalkie Watch App"
             ReferencedContainer = "container:QuickWalkieTalkie.xcodeproj">

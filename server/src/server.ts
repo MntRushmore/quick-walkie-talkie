@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { sendPushToUser } from "./apns.js";
+import { isSupportedClipMime, normalizeClipMime, playbackContentType } from "./clips.js";
+import { isValidPushToken, normalizePlatform, sendPushToUser, storedPushToken } from "./push.js";
 import { verifyAppleIdentityToken } from "./apple.js";
 import { loadConfig, type AppConfig } from "./config.js";
 import { hashSecret, newId, newOtpCode, safeEqualHex } from "./crypto.js";
@@ -165,12 +166,17 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     res.json({ user: publicUser(db.getUser(user.id)!) });
   });
 
-  app.post("/devices/apns", requireAuth, (req, res) => {
+  const registerDevice = (req: Request, res: Response) => {
     const token = String(req.body?.token ?? "").trim();
-    if (!/^[0-9a-fA-F]{32,200}$/.test(token)) return badRequest(res, "Invalid APNs token.");
-    db.upsertDevice((req as AuthedRequest).user.id, token.toLowerCase(), Date.now());
-    res.json({ ok: true });
-  });
+    const platform = normalizePlatform(req.body?.platform, "watchos");
+    if (!platform) return badRequest(res, "Invalid device platform.");
+    if (!isValidPushToken(token, platform)) return badRequest(res, "Invalid push token.");
+    db.upsertDevice((req as AuthedRequest).user.id, storedPushToken(token, platform), Date.now(), platform);
+    res.json({ ok: true, platform });
+  };
+
+  app.post("/devices/apns", requireAuth, registerDevice);
+  app.post("/devices/push", requireAuth, registerDevice);
 
   app.post("/contacts/lookup", requireAuth, (req, res) => {
     const phone = toE164(String(req.body?.phone ?? ""));
@@ -224,7 +230,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       await sendSms(
         config,
         phone,
-        `${user.display_name} invited you to Quick Walkie Talkie on Apple Watch. Open Quick Walkie Talkie and sign in with this phone number to Accept or Decline.`,
+        `${user.display_name} invited you to Quick Walkie Talkie. Open the app on iPhone, iPad, Apple Watch, or Android and sign in with this phone number to Accept or Decline.`,
       );
     }
 
@@ -316,6 +322,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     const toUserId = String(req.body?.toUserId ?? "");
     const audio = String(req.body?.audio ?? "");
     const mime = typeof req.body?.mime === "string" ? req.body.mime : "audio/mp4";
+    if (!isSupportedClipMime(mime)) return badRequest(res, "Audio must be M4A, MP4, or AAC.");
     const durationMs = Math.max(0, Math.min(20_000, Number(req.body?.durationMs ?? 0)));
     const stored = await storeAndNotifyClip(user.id, toUserId, audio, mime, durationMs, true);
     if ("error" in stored) return res.status(stored.status).json({ error: stored.error });
@@ -339,7 +346,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     if (!clip) return;
     try {
       const bytes = readFileSync(clip.path);
-      res.setHeader("Content-Type", clip.mime);
+      res.setHeader("Content-Type", playbackContentType(clip.mime));
       res.send(bytes);
     } catch {
       notFound(res, "Clip expired.");
@@ -450,7 +457,11 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     if (!bytes.length || bytes.length > MAX_CLIP_BYTES) {
       return { error: "Audio clip is missing or too large.", status: 400 };
     }
+    if (!isSupportedClipMime(mime)) {
+      return { error: "Audio must be M4A, MP4, or AAC.", status: 400 };
+    }
 
+    const storedMime = normalizeClipMime(mime, bytes);
     const id = newId();
     const path = join(config.clipsDir, `${id}.m4a`);
     writeFileSync(path, bytes);
@@ -459,7 +470,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       id,
       from_user_id: from.id,
       to_user_id: to.id,
-      mime,
+      mime: storedMime,
       duration_ms: durationMs,
       path,
       created_at: now,
@@ -584,7 +595,7 @@ function publicClip(clip: { id: string; from_user_id: string; to_user_id: string
 }
 
 function defaultName(phone: string): string {
-  return `Watch ${phone.slice(-4)}`;
+  return `Walkie ${phone.slice(-4)}`;
 }
 
 function isInviteRecipient(invite: InviteRow, user: UserRow): boolean {

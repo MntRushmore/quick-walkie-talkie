@@ -17,3 +17,10 @@ server/.env
 *.sqlite
 *.sqlite-journal
 coverage/
+
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/google-services.json
+android/.idea/

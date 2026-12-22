@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate QuickWalkieTalkie.xcodeproj.
 
-The App Store archive is an iOS watchapp2-container named QuickWalkieTalkie.
-The watchOS app target is QuickWalkieTalkie Watch App and is embedded in Watch/.
+The App Store archive is a universal iOS/iPadOS app named QuickWalkieTalkie
+that embeds QuickWalkieTalkie Watch App. Shared Swift sources compile into both.
 """
 
 from __future__ import annotations
@@ -11,7 +11,9 @@ import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "QuickWalkieTalkie"
+WATCH = ROOT / "QuickWalkieTalkie"
+IOS = ROOT / "iOS"
+SHARED = ROOT / "Shared"
 PROJ = ROOT / "QuickWalkieTalkie.xcodeproj"
 
 
@@ -19,8 +21,8 @@ def xid(name: str) -> str:
     return hashlib.sha1(name.encode()).hexdigest()[:24].upper()
 
 
-def collect_sources() -> list[Path]:
-    return sorted(APP.rglob("*.swift"))
+def collect_swift(folder: Path) -> list[Path]:
+    return sorted(folder.rglob("*.swift"))
 
 
 def scheme_xml(blueprint_id: str, buildable_name: str, blueprint_name: str) -> str:
@@ -103,61 +105,68 @@ def scheme_xml(blueprint_id: str, buildable_name: str, blueprint_name: str) -> s
 """
 
 
+def file_type(path: Path) -> str:
+    if path.suffix == ".swift":
+        return "sourcecode.swift"
+    if path.suffix == ".xcassets":
+        return "folder.assetcatalog"
+    if path.suffix == ".plist":
+        return "text.plist.xml"
+    if path.suffix == ".entitlements":
+        return "text.plist.entitlements"
+    if path.suffix == ".xcprivacy":
+        return "text.xml"
+    return "text"
+
+
 def main() -> None:
-    sources = collect_sources()
-    resources = [
-        APP / "Assets.xcassets",
-        APP / "PrivacyInfo.xcprivacy",
-    ]
-
-    file_refs = []
-    build_files_src = []
-    build_files_res = []
-    source_children = []
-    resource_children = []
-
-    for path in sources:
-        rel = path.relative_to(ROOT).as_posix()
-        ref = xid(f"ref:{rel}")
-        build = xid(f"build:{rel}")
-        file_refs.append(
-            f'\t\t{ref} /* {path.name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {path.name}; sourceTree = "<group>"; }};'
-        )
-        build_files_src.append(f"\t\t{build} /* {path.name} in Sources */ = {{isa = PBXBuildFile; fileRef = {ref} /* {path.name} */; }};")
-        source_children.append((path, ref))
-
-    for path in resources:
-        rel = path.relative_to(ROOT).as_posix()
-        ref = xid(f"ref:{rel}")
-        build = xid(f"build:{rel}")
-        ftype = "folder.assetcatalog" if path.suffix == ".xcassets" else "text.xml"
-        file_refs.append(
-            f'\t\t{ref} /* {path.name} */ = {{isa = PBXFileReference; lastKnownFileType = {ftype}; path = {path.name}; sourceTree = "<group>"; }};'
-        )
-        build_files_res.append(f"\t\t{build} /* {path.name} in Resources */ = {{isa = PBXBuildFile; fileRef = {ref} /* {path.name} */; }};")
-        resource_children.append((path, ref))
-
+    shared_sources = collect_swift(SHARED)
+    ios_sources = collect_swift(IOS)
+    watch_sources = collect_swift(WATCH)
+    ios_resources = [IOS / "Assets.xcassets", IOS / "PrivacyInfo.xcprivacy"]
+    watch_resources = [WATCH / "Assets.xcassets", WATCH / "PrivacyInfo.xcprivacy"]
     extras = [
-        (APP / "Info.plist", "text.plist.xml"),
-        (APP / "QuickWalkieTalkie.entitlements", "text.plist.entitlements"),
+        IOS / "Info.plist",
+        IOS / "QuickWalkieTalkie.entitlements",
+        WATCH / "Info.plist",
+        WATCH / "QuickWalkieTalkie.entitlements",
     ]
-    extra_children = []
-    for path, ftype in extras:
+
+    all_files = shared_sources + ios_sources + watch_sources + ios_resources + watch_resources + extras
+    file_refs: list[str] = []
+    refs: dict[Path, str] = {}
+    for path in all_files:
         rel = path.relative_to(ROOT).as_posix()
         ref = xid(f"ref:{rel}")
+        refs[path] = ref
         file_refs.append(
-            f'\t\t{ref} /* {path.name} */ = {{isa = PBXFileReference; lastKnownFileType = {ftype}; path = {path.name}; sourceTree = "<group>"; }};'
+            f'\t\t{ref} /* {path.name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type(path)}; path = {path.name}; sourceTree = "<group>"; }};'
         )
-        extra_children.append((path, ref))
 
     watch_product_ref = xid("product:watch")
-    container_product_ref = xid("product:container")
+    ios_product_ref = xid("product:ios")
     file_refs.append(
         f'\t\t{watch_product_ref} /* QuickWalkieTalkie Watch App.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "QuickWalkieTalkie Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; }};'
     )
     file_refs.append(
-        f"\t\t{container_product_ref} /* QuickWalkieTalkie.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickWalkieTalkie.app; sourceTree = BUILT_PRODUCTS_DIR; }};"
+        f"\t\t{ios_product_ref} /* QuickWalkieTalkie.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickWalkieTalkie.app; sourceTree = BUILT_PRODUCTS_DIR; }};"
     )
+
+    build_files: list[str] = []
+
+    def add_build(path: Path, target: str, phase: str) -> str:
+        rel = path.relative_to(ROOT).as_posix()
+        build = xid(f"build:{target}:{phase}:{rel}")
+        build_files.append(
+            f"\t\t{build} /* {path.name} in {phase} */ = {{isa = PBXBuildFile; fileRef = {refs[path]} /* {path.name} */; }};"
+        )
+        return build
+
+    ios_source_builds = [add_build(path, "ios", "Sources") for path in ios_sources + shared_sources]
+    watch_source_builds = [add_build(path, "watch", "Sources") for path in watch_sources + shared_sources]
+    ios_resource_builds = [add_build(path, "ios", "Resources") for path in ios_resources]
+    watch_resource_builds = [add_build(path, "watch", "Resources") for path in watch_resources]
+
     embed_build = xid("embed:watch")
     embed_build_line = (
         f"\t\t{embed_build} /* QuickWalkieTalkie Watch App.app in Embed Watch Content */ = "
@@ -165,63 +174,75 @@ def main() -> None:
         f"settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }}; }};"
     )
 
-    groups: dict[str, list[str]] = {".": []}
-    for path, ref in source_children + resource_children + extra_children:
-        folder = path.parent.relative_to(APP).as_posix()
-        groups.setdefault(folder, []).append(f"\t\t\t\t{ref} /* {path.name} */,")
-
-    group_objects = []
-    subgroup_ids = {}
-    for folder in sorted(groups):
-        if folder == ".":
-            continue
-        gid = xid(f"group:{folder}")
-        subgroup_ids[folder] = gid
-        children = "\n".join(groups[folder])
-        group_objects.append(
-            f"""\t\t{gid} /* {Path(folder).name} */ = {{
+    def group_for(folder: Path, label: str) -> tuple[str, str]:
+        children_paths = [path for path in all_files if folder in path.parents or path.parent == folder]
+        # Build nested groups by relative parent
+        groups: dict[str, list[str]] = {".": []}
+        for path in children_paths:
+            rel_parent = path.parent.relative_to(folder).as_posix()
+            groups.setdefault(rel_parent, []).append(f"\t\t\t\t{refs[path]} /* {path.name} */,")
+        objects = []
+        subgroup_ids = {}
+        for rel, lines in groups.items():
+            if rel == ".":
+                continue
+            gid = xid(f"group:{label}:{rel}")
+            subgroup_ids[rel] = gid
+            objects.append(
+                f"""\t\t{gid} /* {Path(rel).name} */ = {{
 			isa = PBXGroup;
 			children = (
-{children}
+{chr(10).join(lines)}
 			);
-			path = {Path(folder).name};
+			path = {Path(rel).name};
 			sourceTree = "<group>";
 		}};"""
-        )
+            )
+        root_id = xid(f"group:{label}")
+        root_children = list(groups.get(".", []))
+        for rel, gid in subgroup_ids.items():
+            if "/" not in rel:
+                root_children.append(f"\t\t\t\t{gid} /* {Path(rel).name} */,")
+        root = f"""\t\t{root_id} /* {label} */ = {{
+			isa = PBXGroup;
+			children = (
+{chr(10).join(root_children)}
+			);
+			path = {folder.name};
+			sourceTree = "<group>";
+		}};"""
+        return root_id, "\n".join([root, *objects])
 
-    root_children = [f"\t\t\t\t{ref} /* {path.name} */," for path, ref in source_children + resource_children + extra_children if path.parent == APP]
-    for folder, gid in subgroup_ids.items():
-        if "/" not in folder:
-            root_children.append(f"\t\t\t\t{gid} /* {Path(folder).name} */,")
+    shared_group, shared_objects = group_for(SHARED, "Shared")
+    ios_group, ios_objects = group_for(IOS, "iOS")
+    watch_group, watch_objects = group_for(WATCH, "QuickWalkieTalkie")
 
-    app_group = xid("group:app")
     products_group = xid("group:products")
     main_group = xid("group:main")
-    watch_target = xid("target")
-    container_target = xid("target:container")
+    watch_target = xid("target:watch")
+    ios_target = xid("target:ios")
     project = xid("project")
-    sources_phase = xid("sources")
-    resources_phase = xid("resources")
-    frameworks_phase = xid("frameworks")
+    ios_sources_phase = xid("sources:ios")
+    watch_sources_phase = xid("sources:watch")
+    ios_resources_phase = xid("resources:ios")
+    watch_resources_phase = xid("resources:watch")
+    ios_frameworks_phase = xid("frameworks:ios")
+    watch_frameworks_phase = xid("frameworks:watch")
     embed_phase = xid("embed:phase")
     target_dep = xid("dep:watch")
     container_proxy = xid("proxy:watch")
     config_list_proj = xid("cfglist:proj")
-    config_list_watch = xid("cfglist:tgt")
-    config_list_container = xid("cfglist:container")
+    config_list_watch = xid("cfglist:watch")
+    config_list_ios = xid("cfglist:ios")
     debug_proj = xid("cfg:proj:debug")
     release_proj = xid("cfg:proj:release")
-    debug_watch = xid("cfg:tgt:debug")
-    release_watch = xid("cfg:tgt:release")
-    debug_container = xid("cfg:container:debug")
-    release_container = xid("cfg:container:release")
+    debug_watch = xid("cfg:watch:debug")
+    release_watch = xid("cfg:watch:release")
+    debug_ios = xid("cfg:ios:debug")
+    release_ios = xid("cfg:ios:release")
 
-    source_build_ids = "\n".join(
-        f"\t\t\t\t{xid(f'build:{path.relative_to(ROOT).as_posix()}')} /* {path.name} in Sources */," for path in sources
-    )
-    resource_build_ids = "\n".join(
-        f"\t\t\t\t{xid(f'build:{path.relative_to(ROOT).as_posix()}')} /* {path.name} in Resources */," for path in resources
-    )
+    def build_id_lines(ids: list[str], names: list[Path], phase: str) -> str:
+        return "\n".join(f"\t\t\t\t{build} /* {path.name} in {phase} */," for build, path in zip(ids, names))
 
     pbx = f"""// !$*UTF8*$!
 {{
@@ -232,7 +253,7 @@ def main() -> None:
 	objects = {{
 
 /* Begin PBXBuildFile section */
-{chr(10).join(build_files_src + build_files_res)}
+{chr(10).join(build_files)}
 {embed_build_line}
 /* End PBXBuildFile section */
 
@@ -265,7 +286,14 @@ def main() -> None:
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		{frameworks_phase} /* Frameworks */ = {{
+		{ios_frameworks_phase} /* Frameworks */ = {{
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		}};
+		{watch_frameworks_phase} /* Frameworks */ = {{
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -278,7 +306,9 @@ def main() -> None:
 		{main_group} = {{
 			isa = PBXGroup;
 			children = (
-				{app_group} /* QuickWalkieTalkie */,
+				{ios_group} /* iOS */,
+				{watch_group} /* QuickWalkieTalkie */,
+				{shared_group} /* Shared */,
 				{products_group} /* Products */,
 			);
 			sourceTree = "<group>";
@@ -286,28 +316,25 @@ def main() -> None:
 		{products_group} /* Products */ = {{
 			isa = PBXGroup;
 			children = (
-				{container_product_ref} /* QuickWalkieTalkie.app */,
+				{ios_product_ref} /* QuickWalkieTalkie.app */,
 				{watch_product_ref} /* QuickWalkieTalkie Watch App.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		}};
-		{app_group} /* QuickWalkieTalkie */ = {{
-			isa = PBXGroup;
-			children = (
-{chr(10).join(root_children)}
-			);
-			path = QuickWalkieTalkie;
-			sourceTree = "<group>";
-		}};
-{chr(10).join(group_objects)}
+{ios_objects}
+{watch_objects}
+{shared_objects}
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		{container_target} /* QuickWalkieTalkie */ = {{
+		{ios_target} /* QuickWalkieTalkie */ = {{
 			isa = PBXNativeTarget;
-			buildConfigurationList = {config_list_container} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
+			buildConfigurationList = {config_list_ios} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */;
 			buildPhases = (
+				{ios_sources_phase} /* Sources */,
+				{ios_frameworks_phase} /* Frameworks */,
+				{ios_resources_phase} /* Resources */,
 				{embed_phase} /* Embed Watch Content */,
 			);
 			buildRules = (
@@ -317,16 +344,16 @@ def main() -> None:
 			);
 			name = QuickWalkieTalkie;
 			productName = QuickWalkieTalkie;
-			productReference = {container_product_ref} /* QuickWalkieTalkie.app */;
-			productType = "com.apple.product-type.application.watchapp2-container";
+			productReference = {ios_product_ref} /* QuickWalkieTalkie.app */;
+			productType = "com.apple.product-type.application";
 		}};
 		{watch_target} /* QuickWalkieTalkie Watch App */ = {{
 			isa = PBXNativeTarget;
 			buildConfigurationList = {config_list_watch} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie Watch App" */;
 			buildPhases = (
-				{sources_phase} /* Sources */,
-				{frameworks_phase} /* Frameworks */,
-				{resources_phase} /* Resources */,
+				{watch_sources_phase} /* Sources */,
+				{watch_frameworks_phase} /* Frameworks */,
+				{watch_resources_phase} /* Resources */,
 			);
 			buildRules = (
 			);
@@ -347,7 +374,7 @@ def main() -> None:
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {{
-					{container_target} = {{
+					{ios_target} = {{
 						CreatedOnToolsVersion = 15.0;
 					}};
 					{watch_target} = {{
@@ -368,29 +395,45 @@ def main() -> None:
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				{container_target} /* QuickWalkieTalkie */,
+				{ios_target} /* QuickWalkieTalkie */,
 				{watch_target} /* QuickWalkieTalkie Watch App */,
 			);
 		}};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		{resources_phase} /* Resources */ = {{
+		{ios_resources_phase} /* Resources */ = {{
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-{resource_build_ids}
+{build_id_lines(ios_resource_builds, ios_resources, "Resources")}
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		}};
+		{watch_resources_phase} /* Resources */ = {{
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+{build_id_lines(watch_resource_builds, watch_resources, "Resources")}
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		}};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		{sources_phase} /* Sources */ = {{
+		{ios_sources_phase} /* Sources */ = {{
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-{source_build_ids}
+{build_id_lines(ios_source_builds, ios_sources + shared_sources, "Sources")}
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		}};
+		{watch_sources_phase} /* Sources */ = {{
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+{build_id_lines(watch_source_builds, watch_sources + shared_sources, "Sources")}
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		}};
@@ -442,49 +485,59 @@ def main() -> None:
 			}};
 			name = Release;
 		}};
-		{debug_container} /* Debug */ = {{
+		{debug_ios} /* Debug */ = {{
 			isa = XCBuildConfiguration;
 			buildSettings = {{
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
 				PRODUCT_NAME = QuickWalkieTalkie;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			}};
 			name = Debug;
 		}};
-		{release_container} /* Release */ = {{
+		{release_ios} /* Release */ = {{
 			isa = XCBuildConfiguration;
 			buildSettings = {{
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				APP_STORE_CONNECT_APPLE_ID = 6849696694;
+				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rushilchopra.quickwalkietalkie;
 				PRODUCT_NAME = QuickWalkieTalkie;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			}};
 			name = Release;
 		}};
@@ -497,7 +550,7 @@ def main() -> None:
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = QuickWalkieTalkie/Info.plist;
@@ -524,7 +577,7 @@ def main() -> None:
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = QuickWalkieTalkie/Info.plist;
@@ -554,11 +607,11 @@ def main() -> None:
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		}};
-		{config_list_container} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {{
+		{config_list_ios} /* Build configuration list for PBXNativeTarget "QuickWalkieTalkie" */ = {{
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				{debug_container} /* Debug */,
-				{release_container} /* Release */,
+				{debug_ios} /* Debug */,
+				{release_ios} /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -594,11 +647,11 @@ def main() -> None:
     )
     scheme_dir = PROJ / "xcshareddata" / "xcschemes"
     scheme_dir.mkdir(parents=True, exist_ok=True)
-    old_scheme = scheme_dir / "QuickWalkieTalkie.xcscheme"
-    if old_scheme.exists():
-        old_scheme.unlink()
+    (scheme_dir / "QuickWalkieTalkie.xcscheme").write_text(
+        scheme_xml(ios_target, "QuickWalkieTalkie.app", "QuickWalkieTalkie")
+    )
     (scheme_dir / "QuickWalkieTalkieAppStore.xcscheme").write_text(
-        scheme_xml(container_target, "QuickWalkieTalkie.app", "QuickWalkieTalkie")
+        scheme_xml(ios_target, "QuickWalkieTalkie.app", "QuickWalkieTalkie")
     )
     (scheme_dir / "QuickWalkieTalkie Watch App.xcscheme").write_text(
         scheme_xml(watch_target, "QuickWalkieTalkie Watch App.app", "QuickWalkieTalkie Watch App")

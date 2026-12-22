@@ -19,6 +19,15 @@ export type InviteRow = {
   created_at: number;
 };
 
+export type DevicePlatform = "ios" | "ipados" | "watchos" | "android";
+
+export type DeviceRow = {
+  user_id: string;
+  apns_token: string;
+  platform: DevicePlatform;
+  updated_at: number;
+};
+
 export type ClipRow = {
   id: string;
   from_user_id: string;
@@ -96,6 +105,7 @@ CREATE TABLE IF NOT EXISTS blocks (
 CREATE TABLE IF NOT EXISTS devices (
   user_id TEXT NOT NULL,
   apns_token TEXT NOT NULL,
+  platform TEXT NOT NULL DEFAULT 'watchos',
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, apns_token),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -131,6 +141,14 @@ export class WalkieDb {
     }
     this.sqlite = new Database(path);
     this.sqlite.exec(SCHEMA);
+    this.migrate();
+  }
+
+  private migrate(): void {
+    const columns = this.sqlite.prepare("PRAGMA table_info(devices)").all() as { name: string }[];
+    if (!columns.some((column) => column.name === "platform")) {
+      this.sqlite.exec("ALTER TABLE devices ADD COLUMN platform TEXT NOT NULL DEFAULT 'watchos'");
+    }
   }
 
   close(): void {
@@ -396,19 +414,23 @@ export class WalkieDb {
       .all(userId) as { blocked_user_id: string | null; blocked_phone_e164: string; created_at: number }[];
   }
 
-  upsertDevice(userId: string, token: string, updatedAt: number): void {
+  upsertDevice(userId: string, token: string, updatedAt: number, platform: DevicePlatform = "watchos"): void {
     this.sqlite
       .prepare(
-        "INSERT INTO devices (user_id, apns_token, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id, apns_token) DO UPDATE SET updated_at = excluded.updated_at",
+        `INSERT INTO devices (user_id, apns_token, platform, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id, apns_token) DO UPDATE SET platform = excluded.platform, updated_at = excluded.updated_at`,
       )
-      .run(userId, token, updatedAt);
+      .run(userId, token, platform, updatedAt);
   }
 
   listDeviceTokens(userId: string): string[] {
-    const rows = this.sqlite.prepare("SELECT apns_token FROM devices WHERE user_id = ?").all(userId) as {
-      apns_token: string;
-    }[];
-    return rows.map((row) => row.apns_token);
+    return this.listDevices(userId).map((row) => row.apns_token);
+  }
+
+  listDevices(userId: string): DeviceRow[] {
+    return this.sqlite
+      .prepare("SELECT user_id, apns_token, platform, updated_at FROM devices WHERE user_id = ?")
+      .all(userId) as DeviceRow[];
   }
 
   insertClip(clip: ClipRow): void {

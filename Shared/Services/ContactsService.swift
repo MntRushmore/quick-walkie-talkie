@@ -1,7 +1,7 @@
 import Contacts
 import Foundation
 
-struct WatchContact: Identifiable, Hashable {
+struct PhoneContact: Identifiable, Hashable {
     let id: String
     let name: String
     let phone: String
@@ -25,7 +25,7 @@ enum ContactsService {
             CNContactPhoneNumbersKey as CNKeyDescriptor,
         ]
         let request = CNContactFetchRequest(keysToFetch: keys)
-        var results: [WatchContact] = []
+        var results: [PhoneContact] = []
         do {
             try store.enumerateContacts(with: request) { contact, _ in
                 let name = [contact.givenName, contact.familyName]
@@ -34,7 +34,7 @@ enum ContactsService {
                 for labeled in contact.phoneNumbers {
                     if let e164 = PhoneNumber.toE164(labeled.value.stringValue) {
                         results.append(
-                            WatchContact(
+                            PhoneContact(
                                 id: "\(contact.identifier)-\(e164)",
                                 name: name.isEmpty ? e164 : name,
                                 phone: e164
@@ -49,3 +49,6 @@ enum ContactsService {
         return results.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 }
+
+typealias WatchContact = PhoneContact
+
