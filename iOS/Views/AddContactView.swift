@@ -22,6 +22,9 @@ struct AddContactView: View {
                         }
                     }
                     .disabled(model.isBusy)
+                    Text("They must Accept before you can talk. After sending, Messages opens so you can text them the App Store link.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
                 }
                 Section("From Contacts") {
                     if permissionDenied {
@@ -30,7 +33,7 @@ struct AddContactView: View {
                     }
                     ForEach(filtered) { contact in
                         Button {
-                            Task { _ = await model.sendInvite(phone: contact.phone) }
+                            Task { _ = await model.sendInvite(phone: contact.phone, contactName: contact.name) }
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(contact.name).foregroundStyle(.white)

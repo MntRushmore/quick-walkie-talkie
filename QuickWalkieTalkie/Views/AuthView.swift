@@ -18,7 +18,7 @@ struct AuthView: View {
                         .multilineTextAlignment(.center)
 
                     SignInWithAppleButton(.signIn) { request in
-                        request.requestedScopes = [.fullName]
+                        request.requestedScopes = [.fullName, .email]
                     } onCompletion: { result in
                         Task { await handleApple(result) }
                     }
@@ -40,6 +40,7 @@ struct AuthView: View {
                 PhoneAuthView(mode: .signIn)
             }
         }
+        .task { await model.api.wake() }
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) async {
@@ -55,13 +56,17 @@ struct AuthView: View {
                 .compactMap { $0 }
                 .joined(separator: " ")
             do {
-                let response = try await model.api.signInApple(identityToken: token, fullName: name)
+                await model.api.wake()
+                let response = try await model.api.signInApple(identityToken: token, fullName: name, nonce: nil)
                 await model.completeSignIn(response)
             } catch {
                 model.errorMessage = error.localizedDescription
             }
-        case .failure:
-            model.errorMessage = "Apple sign-in was cancelled."
+        case .failure(let error):
+            let message = AppleSignInCoordinator.message(for: error)
+            if message != "Apple sign-in was cancelled." {
+                model.errorMessage = message
+            }
         }
     }
 }
@@ -94,6 +99,7 @@ struct PhoneAuthView: View {
             return
         }
         do {
+            await model.api.wake()
             let response: OTPResponse
             if mode == .signIn {
                 response = try await model.api.requestOTP(phone: e164)

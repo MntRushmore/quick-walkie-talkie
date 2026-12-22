@@ -24,14 +24,15 @@ final class AudioService: NSObject, ObservableObject, AVAudioRecorderDelegate, A
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("qwt-\(UUID().uuidString).m4a")
         let settings: [String: Any] = [
             AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-            AVSampleRateKey: 16_000,
+            AVSampleRateKey: 22_050,
             AVNumberOfChannelsKey: 1,
-            AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+            AVEncoderBitRateKey: 64_000,
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
         ]
         let recorder = try AVAudioRecorder(url: url, settings: settings)
         recorder.delegate = self
         recorder.isMeteringEnabled = true
-        recorder.record(forDuration: 15)
+        recorder.record(forDuration: 20)
         self.recorder = recorder
         recordingURL = url
         startedAt = Date()
@@ -58,6 +59,7 @@ final class AudioService: NSObject, ObservableObject, AVAudioRecorderDelegate, A
         let player = try AVAudioPlayer(data: data)
         player.delegate = self
         player.prepareToPlay()
+        player.volume = AppSettings.soundEnabled ? 1 : 0
         player.play()
         self.player = player
         isPlaying = true

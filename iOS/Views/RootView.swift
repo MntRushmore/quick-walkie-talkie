@@ -8,13 +8,17 @@ struct RootView: View {
     var body: some View {
         Group {
             if model.isSignedIn {
-                HomeView(showSettings: $showSettings, showAdd: $showAdd)
-                    .sheet(isPresented: $showSettings) {
-                        SettingsView()
-                    }
-                    .sheet(isPresented: $showAdd) {
-                        AddContactView()
-                    }
+                if model.showOnboarding {
+                    OnboardingView()
+                } else {
+                    HomeView(showSettings: $showSettings, showAdd: $showAdd)
+                        .sheet(isPresented: $showSettings) {
+                            SettingsView()
+                        }
+                        .sheet(isPresented: $showAdd) {
+                            AddContactView()
+                        }
+                }
             } else {
                 AuthView()
             }
@@ -27,6 +31,17 @@ struct RootView: View {
             Button("OK", role: .cancel) { model.errorMessage = nil }
         } message: {
             Text(model.errorMessage ?? "")
+        }
+        .alert("Turn on notifications?", isPresented: $model.needsNotificationPrompt) {
+            Button("Allow") { model.confirmNotificationPermission() }
+            Button("Not now", role: .cancel) { model.needsNotificationPrompt = false }
+        } message: {
+            Text("Quick Walkie Talkie can notify you as soon as a friend sends a walkie-talkie message, even if the app is in the background.")
+        }
+        .sheet(item: $model.pendingInviteMessage) { draft in
+            MessageComposeView(draft: draft) {
+                model.pendingInviteMessage = nil
+            }
         }
         .overlay(alignment: .top) {
             if let status = model.statusMessage {
@@ -41,6 +56,11 @@ struct RootView: View {
                             model.statusMessage = nil
                         }
                     }
+            }
+        }
+        .onOpenURL { url in
+            if url.host == "talk", let id = url.pathComponents.dropFirst().first {
+                model.selectContact(id)
             }
         }
     }

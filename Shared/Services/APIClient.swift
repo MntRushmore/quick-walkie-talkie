@@ -26,10 +26,24 @@ final class APIClient {
         try await post("/auth/otp/verify", body: ["phone": phone, "code": code], authed: false)
     }
 
-    func signInApple(identityToken: String, fullName: String?) async throws -> AuthResponse {
+    func signInApple(identityToken: String, fullName: String?, nonce: String?) async throws -> AuthResponse {
         var body: [String: String] = ["identityToken": identityToken]
         if let fullName, !fullName.isEmpty { body["fullName"] = fullName }
+        if let nonce, !nonce.isEmpty { body["nonce"] = nonce }
         return try await post("/auth/apple", body: body, authed: false)
+    }
+
+    func signInGoogle(identityToken: String, fullName: String?, nonce: String?) async throws -> AuthResponse {
+        var body: [String: String] = ["identityToken": identityToken]
+        if let fullName, !fullName.isEmpty { body["fullName"] = fullName }
+        if let nonce, !nonce.isEmpty { body["nonce"] = nonce }
+        return try await post("/auth/google", body: body, authed: false)
+    }
+
+    func wake() async {
+        var request = URLRequest(url: url("/health"))
+        request.timeoutInterval = 45
+        _ = try? await URLSession.shared.data(for: request)
     }
 
     func me() async throws -> UserProfile {
@@ -105,16 +119,32 @@ final class APIClient {
         let _: OKResponse = try await send("/blocks/\(id)", method: "DELETE")
     }
 
-    func uploadClip(toUserId: String, audio: Data, durationMs: Int) async throws {
-        let _: ClipWrap = try await post(
+    func uploadClip(toUserId: String, audio: Data, durationMs: Int, clientNonce: String) async throws -> VoiceClip {
+        let wrap: ClipWrap = try await post(
             "/clips",
             body: ClipUploadRequest(
                 toUserId: toUserId,
                 audio: audio.base64EncodedString(),
                 mime: "audio/mp4",
-                durationMs: durationMs
+                durationMs: durationMs,
+                clientNonce: clientNonce
             )
         )
+        return wrap.clip
+    }
+
+    func history(withUserId: String) async throws -> [VoiceClip] {
+        let response: ClipList = try await get("/clips/history?withUserId=\(withUserId)")
+        return response.clips
+    }
+
+    func updateContact(id: String, nickname: String? = nil, muted: Bool? = nil, favorite: Bool? = nil) async throws -> Contact {
+        var body: [String: AnyEncodable] = [:]
+        if let nickname { body["nickname"] = AnyEncodable(nickname) }
+        if let muted { body["muted"] = AnyEncodable(muted) }
+        if let favorite { body["favorite"] = AnyEncodable(favorite) }
+        let wrap: ContactWrap = try await send("/contacts/\(id)", method: "PATCH", body: ContactPatch(nickname: nickname, muted: muted, favorite: favorite))
+        return wrap.contact
     }
 
     func inbox() async throws -> [VoiceClip] {
@@ -149,6 +179,7 @@ final class APIClient {
 
     private func send<T: Decodable, B: Encodable>(_ path: String, method: String, body: B?, authed: Bool = true) async throws -> T {
         var request = URLRequest(url: url(path))
+        request.timeoutInterval = 45
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if authed, let token {
@@ -205,6 +236,23 @@ struct ClipUploadRequest: Encodable {
     let audio: String
     let mime: String
     let durationMs: Int
+    let clientNonce: String
+}
+
+struct ContactPatch: Encodable {
+    let nickname: String?
+    let muted: Bool?
+    let favorite: Bool?
+}
+
+struct AnyEncodable: Encodable {
+    private let encodeFunc: (Encoder) throws -> Void
+    init<T: Encodable>(_ value: T) {
+        encodeFunc = value.encode
+    }
+    func encode(to encoder: Encoder) throws {
+        try encodeFunc(encoder)
+    }
 }
 struct LookupResponse: Codable {
     let phone: String

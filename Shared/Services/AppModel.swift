@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import UserNotifications
 #if os(watchOS)
+import ClockKit
 import WatchKit
 #elseif os(iOS)
 import UIKit
@@ -14,16 +15,21 @@ final class AppModel: ObservableObject {
     @Published var incomingInvites: [Invite] = []
     @Published var outgoingInvites: [Invite] = []
     @Published var inbox: [VoiceClip] = []
+    @Published var history: [VoiceClip] = []
     @Published var blocked: [BlockedPerson] = []
     @Published var errorMessage: String?
     @Published var statusMessage: String?
     @Published var isBusy = false
     @Published var incomingFrom: String?
     @Published var pendingClipToPlay: VoiceClip?
-    @Published var selectedContactID: String = Contact.echo.id
+    @Published var selectedContactID: String = ""
     @Published private(set) var recentIDs: [String] = UserDefaults.standard.stringArray(forKey: "qwt.recentTalk") ?? []
     @Published var isRealtimeConnected = false
     @Published var talkScreenEpoch = 0
+    @Published var lastSendStatus: String?
+    @Published var showOnboarding = !AppSettings.didOnboard
+    @Published var pendingInviteMessage: InviteMessageDraft?
+    @Published var needsNotificationPrompt = false
 
     let api = APIClient()
     let audio = AudioService()
@@ -31,28 +37,28 @@ final class AppModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var pollTimer: Timer?
     private var pendingPushToken: String?
+    private let appleSignIn = AppleSignInCoordinator()
 
     var isSignedIn: Bool { api.token != nil && user != nil }
 
     var carouselContacts: [Contact] {
-        let all = [Contact.echo] + contacts
-        return all.sorted { lhs, rhs in
+        contacts.sorted { lhs, rhs in
+            if lhs.favorite != rhs.favorite { return lhs.favorite && !rhs.favorite }
             let left = recentIDs.firstIndex(of: lhs.id) ?? Int.max
             let right = recentIDs.firstIndex(of: rhs.id) ?? Int.max
             if left != right { return left < right }
-            if lhs.id == Contact.echo.id { return true }
-            if rhs.id == Contact.echo.id { return false }
             return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
         }
     }
 
-    var selectedContact: Contact {
-        carouselContacts.first(where: { $0.id == selectedContactID }) ?? .echo
+    var selectedContact: Contact? {
+        carouselContacts.first(where: { $0.id == selectedContactID }) ?? carouselContacts.first
     }
 
     func selectContact(_ id: String) {
         guard carouselContacts.contains(where: { $0.id == id }) else { return }
         selectedContactID = id
+        Task { await loadHistory() }
     }
 
     func markRecent(_ id: String, focus: Bool = false) {
@@ -67,8 +73,12 @@ final class AppModel: ObservableObject {
     }
 
     func syncSelection() {
+        if carouselContacts.isEmpty {
+            selectedContactID = ""
+            return
+        }
         if !carouselContacts.contains(where: { $0.id == selectedContactID }) {
-            selectedContactID = carouselContacts.first?.id ?? Contact.echo.id
+            selectedContactID = carouselContacts.first?.id ?? ""
         }
     }
 
@@ -90,6 +100,7 @@ final class AppModel: ObservableObject {
             api.token = token
             Task { await restoreSession() }
         }
+        Task { await api.wake() }
     }
 
     func restoreSession() async {
@@ -115,7 +126,42 @@ final class AppModel: ObservableObject {
         if let pendingPushToken {
             await registerPushToken(pendingPushToken)
         }
+        if let favorite = AppSettings.favoriteContactID {
+            selectContact(favorite)
+        }
         Haptics.success()
+    }
+
+    func signInWithApple() async {
+        do {
+            await api.wake()
+            let result = try await appleSignIn.signIn()
+            let response = try await api.signInApple(identityToken: result.identityToken, fullName: result.fullName, nonce: result.nonce)
+            await completeSignIn(response)
+        } catch let error as AppleSignInError {
+            if case .cancelled = error { return }
+            errorMessage = error.localizedDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func signInWithGoogle() async {
+        #if os(iOS)
+        do {
+            await api.wake()
+            let result = try await GoogleSignInService.signIn()
+            let response = try await api.signInGoogle(identityToken: result.idToken, fullName: result.fullName, nonce: result.nonce)
+            await completeSignIn(response)
+        } catch let error as GoogleSignInError {
+            if case .cancelled = error { return }
+            errorMessage = error.localizedDescription
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        #else
+        errorMessage = "Google sign-in is available on iPhone, iPad, and Android. Use Sign in with Apple or a phone number on Apple Watch."
+        #endif
     }
 
     func refreshAll() async {
@@ -129,7 +175,11 @@ final class AppModel: ObservableObject {
             incomingInvites = invites.incoming
             outgoingInvites = invites.outgoing
             inbox = try await inboxTask
+            if let favorite = contacts.first(where: \.favorite) {
+                AppSettings.favoriteContactID = favorite.id
+            }
             syncSelection()
+            updateComplication()
         } catch APIClientError.unauthorized {
             signOutLocal()
         } catch {
@@ -137,7 +187,19 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func sendInvite(phone: String) async -> Bool {
+    func loadHistory() async {
+        guard let contact = selectedContact else {
+            history = []
+            return
+        }
+        do {
+            history = try await api.history(withUserId: contact.id)
+        } catch {
+            history = []
+        }
+    }
+
+    func sendInvite(phone: String, contactName: String? = nil) async -> Bool {
         guard let e164 = PhoneNumber.toE164(phone) else {
             errorMessage = "Enter a valid phone number."
             return false
@@ -148,7 +210,12 @@ final class AppModel: ObservableObject {
             try await api.sendInvite(phone: e164)
             await refreshAll()
             Haptics.success()
-            statusMessage = "Invite sent"
+            statusMessage = "Invite sent. They must Accept before you can talk."
+            pendingInviteMessage = InviteMessageDraft(
+                phone: e164,
+                body: InviteCopy.message(from: user?.displayName),
+                contactName: contactName
+            )
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -195,6 +262,38 @@ final class AppModel: ObservableObject {
             Haptics.success()
             await refreshAll()
             syncSelection()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setNickname(_ contact: Contact, nickname: String) async {
+        do {
+            let updated = try await api.updateContact(id: contact.id, nickname: nickname)
+            replaceContact(updated)
+            Haptics.success()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setMuted(_ contact: Contact, muted: Bool) async {
+        do {
+            let updated = try await api.updateContact(id: contact.id, muted: muted)
+            replaceContact(updated)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setFavorite(_ contact: Contact) async {
+        do {
+            let updated = try await api.updateContact(id: contact.id, favorite: true)
+            AppSettings.favoriteContactID = contact.id
+            await refreshAll()
+            replaceContact(updated)
+            selectContact(contact.id)
+            statusMessage = "\(updated.displayName) is your favorite"
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -271,17 +370,23 @@ final class AppModel: ObservableObject {
 
     func handlePush(clipId: String?, fromUserId: String) {
         Haptics.invite()
-        Task { await refreshAll() }
-        if let clipId {
-            pendingClipToPlay = inbox.first(where: { $0.id == clipId }) ?? VoiceClip(
-                id: clipId,
-                fromUserId: fromUserId,
-                toUserId: user?.id ?? "",
-                mime: "audio/mp4",
-                durationMs: 0,
-                createdAt: 0,
-                expiresAt: 0
-            )
+        Task {
+            await refreshAll()
+            if !fromUserId.isEmpty {
+                markRecent(fromUserId, focus: true)
+            }
+            if let clipId {
+                pendingClipToPlay = inbox.first(where: { $0.id == clipId }) ?? history.first(where: { $0.id == clipId }) ?? VoiceClip(
+                    id: clipId,
+                    fromUserId: fromUserId,
+                    toUserId: user?.id ?? "",
+                    mime: "audio/mp4",
+                    durationMs: 0,
+                    createdAt: 0,
+                    expiresAt: 0
+                )
+            }
+            await loadHistory()
         }
     }
 
@@ -295,6 +400,7 @@ final class AppModel: ObservableObject {
                 markRecent(clip.fromUserId, focus: true)
             }
             await refreshAll()
+            await loadHistory()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -302,6 +408,7 @@ final class AppModel: ObservableObject {
 
     func startTalk(to contact: Contact) async {
         errorMessage = nil
+        lastSendStatus = nil
         let allowed = await audio.requestPermission()
         guard allowed else {
             errorMessage = "Microphone access is required to talk."
@@ -312,9 +419,7 @@ final class AppModel: ObservableObject {
             Haptics.press()
             markRecent(contact.id)
             selectContact(contact.id)
-            if contact.id != Contact.echo.id {
-                realtime.send(["type": "talk_start", "toUserId": contact.id])
-            }
+            realtime.send(["type": "talk_start", "toUserId": contact.id])
         } catch {
             errorMessage = "Could not start recording."
         }
@@ -323,22 +428,35 @@ final class AppModel: ObservableObject {
     func finishTalk(to contact: Contact) async {
         guard let recorded = audio.stopRecording() else { return }
         Haptics.release()
-        if contact.id == Contact.echo.id {
-            try? audio.play(recorded.data)
-            return
-        }
+        let nonce = UUID().uuidString
+        lastSendStatus = "Sending…"
         realtime.send([
             "type": "talk_end",
             "toUserId": contact.id,
             "durationMs": recorded.durationMs,
             "mime": "audio/mp4",
             "audio": recorded.data.base64EncodedString(),
+            "clientNonce": nonce,
         ])
         do {
-            try await api.uploadClip(toUserId: contact.id, audio: recorded.data, durationMs: recorded.durationMs)
+            let clip = try await api.uploadClip(toUserId: contact.id, audio: recorded.data, durationMs: recorded.durationMs, clientNonce: nonce)
+            lastSendStatus = clip.isDelivered ? "Delivered" : "Sent"
+            await loadHistory()
         } catch {
-            // Live relay may already have delivered the clip; keep the UI quiet unless both paths fail later.
+            lastSendStatus = isRealtimeConnected ? "Sent live" : "Could not send"
+            if !isRealtimeConnected {
+                errorMessage = error.localizedDescription
+            }
         }
+    }
+
+    func finishOnboarding() {
+        AppSettings.didOnboard = true
+        showOnboarding = false
+    }
+
+    private func replaceContact(_ contact: Contact) {
+        contacts = contacts.map { $0.id == contact.id ? contact : $0 }
     }
 
     private func connectRealtime() {
@@ -346,17 +464,34 @@ final class AppModel: ObservableObject {
         realtime.connect(token: token)
     }
 
-    private func requestPush() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
-            guard granted else { return }
+    func requestPush() {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
             DispatchQueue.main.async {
-                #if os(watchOS)
-                WKApplication.shared().registerForRemoteNotifications()
-                #elseif os(iOS)
-                UIApplication.shared.registerForRemoteNotifications()
-                #endif
+                if settings.authorizationStatus == .notDetermined {
+                    self.needsNotificationPrompt = true
+                } else if settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional {
+                    self.registerForRemoteNotifications()
+                }
             }
         }
+    }
+
+    func confirmNotificationPermission() {
+        needsNotificationPrompt = false
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            guard granted else { return }
+            DispatchQueue.main.async {
+                self.registerForRemoteNotifications()
+            }
+        }
+    }
+
+    private func registerForRemoteNotifications() {
+        #if os(watchOS)
+        WKApplication.shared().registerForRemoteNotifications()
+        #elseif os(iOS)
+        UIApplication.shared.registerForRemoteNotifications()
+        #endif
     }
 
     private func handleRealtime(_ event: [String: Any]) {
@@ -385,17 +520,32 @@ final class AppModel: ObservableObject {
                 try? self.audio.play(data)
                 Haptics.incoming()
             } else if let clipId = event["clipId"] as? String {
-                Task { await playClip(VoiceClip(id: clipId, fromUserId: "", toUserId: "", mime: "audio/mp4", durationMs: 0, createdAt: 0, expiresAt: 0)) }
+                Task { await playClip(VoiceClip(id: clipId, fromUserId: event["fromUserId"] as? String ?? "", toUserId: "", mime: "audio/mp4", durationMs: 0, createdAt: 0, expiresAt: 0)) }
             }
+            Task { await loadHistory() }
         case "clip_ready":
             if let fromUserId = event["fromUserId"] as? String {
                 markRecent(fromUserId, focus: true)
             }
             Haptics.incoming()
-            Task { await refreshAll() }
+            Task {
+                await refreshAll()
+                await loadHistory()
+            }
         default:
             break
         }
+    }
+
+    private func updateComplication() {
+        #if os(watchOS)
+        let unread = contacts.reduce(0) { $0 + $1.unreadCount }
+        UserDefaults.standard.set(unread, forKey: "qwt.unreadTotal")
+        UserDefaults.standard.set(selectedContact?.displayName ?? "Walkie", forKey: "qwt.favoriteName")
+        CLKComplicationServer.sharedInstance().activeComplications?.forEach {
+            CLKComplicationServer.sharedInstance().reloadTimeline(for: $0)
+        }
+        #endif
     }
 
     private func signOutLocal() {
@@ -408,7 +558,16 @@ final class AppModel: ObservableObject {
         incomingInvites = []
         outgoingInvites = []
         inbox = []
-        selectedContactID = Contact.echo.id
+        history = []
+        selectedContactID = ""
         isRealtimeConnected = false
+        lastSendStatus = nil
     }
+}
+
+struct InviteMessageDraft: Identifiable, Equatable {
+    var id: String { phone }
+    let phone: String
+    let body: String
+    let contactName: String?
 }

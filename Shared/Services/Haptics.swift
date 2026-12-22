@@ -6,6 +6,7 @@ import UIKit
 
 enum Haptics {
     static func press() {
+        guard AppSettings.hapticsEnabled else { return }
         #if os(watchOS)
         WKInterfaceDevice.current().play(.start)
         #elseif os(iOS)
@@ -14,6 +15,7 @@ enum Haptics {
     }
 
     static func release() {
+        guard AppSettings.hapticsEnabled else { return }
         #if os(watchOS)
         WKInterfaceDevice.current().play(.stop)
         #elseif os(iOS)
@@ -22,6 +24,7 @@ enum Haptics {
     }
 
     static func incoming() {
+        guard AppSettings.hapticsEnabled else { return }
         #if os(watchOS)
         WKInterfaceDevice.current().play(.notification)
         #elseif os(iOS)
@@ -30,6 +33,7 @@ enum Haptics {
     }
 
     static func invite() {
+        guard AppSettings.hapticsEnabled else { return }
         #if os(watchOS)
         WKInterfaceDevice.current().play(.directionUp)
         #elseif os(iOS)
@@ -38,6 +42,7 @@ enum Haptics {
     }
 
     static func success() {
+        guard AppSettings.hapticsEnabled else { return }
         #if os(watchOS)
         WKInterfaceDevice.current().play(.success)
         #elseif os(iOS)
@@ -46,6 +51,7 @@ enum Haptics {
     }
 
     static func click() {
+        guard AppSettings.hapticsEnabled else { return }
         #if os(watchOS)
         WKInterfaceDevice.current().play(.click)
         #elseif os(iOS)
@@ -58,6 +64,7 @@ enum Haptics {
     }
 
     static func failure() {
+        guard AppSettings.hapticsEnabled else { return }
         #if os(watchOS)
         WKInterfaceDevice.current().play(.failure)
         #elseif os(iOS)

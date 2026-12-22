@@ -5,8 +5,8 @@ struct HomeView: View {
     @Binding var showSettings: Bool
     @Binding var showAdd: Bool
     @State private var holding = false
-    @State private var pulse = false
     @State private var scrolledID: String?
+    @State private var showHistory = false
 
     var body: some View {
         GeometryReader { geo in
@@ -28,9 +28,15 @@ struct HomeView: View {
         .task {
             await model.refreshAll()
             scrolledID = model.selectedContactID
+            await model.loadHistory()
         }
         .onChange(of: model.selectedContactID) { _, id in
             scrolledID = id
+        }
+        .sheet(isPresented: $showHistory) {
+            if let contact = model.selectedContact {
+                NavigationStack { HistoryView(contact: contact) }
+            }
         }
     }
 
@@ -49,7 +55,7 @@ struct HomeView: View {
             VStack(spacing: 2) {
                 Text("Quick Walkie Talkie")
                     .font(.headline)
-                Text(model.isRealtimeConnected ? "Live" : "Connecting…")
+                Text(connectionLabel)
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
             }
@@ -70,11 +76,15 @@ struct HomeView: View {
     private var phoneLayout: some View {
         VStack(spacing: 18) {
             inviteOrClip
-            carousel(avatarSize: 72)
-            identity
-            Spacer(minLength: 8)
-            holdButton(size: 168)
-            statusLine
+            if model.carouselContacts.isEmpty {
+                emptyState
+            } else {
+                carousel(avatarSize: 72)
+                identity
+                Spacer(minLength: 8)
+                holdButton(size: 168)
+                statusLine
+            }
             Spacer(minLength: 8)
         }
     }
@@ -86,21 +96,41 @@ struct HomeView: View {
                 Text("Recent")
                     .font(.headline)
                     .foregroundStyle(Theme.muted)
-                contactGrid
+                if model.carouselContacts.isEmpty {
+                    emptyState
+                } else {
+                    contactGrid
+                }
             }
             .frame(maxWidth: 420)
             .padding(22)
             .background(Theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 28))
 
             VStack(spacing: 18) {
-                identity
-                holdButton(size: 220)
-                statusLine
+                if model.selectedContact != nil {
+                    identity
+                    holdButton(size: 220)
+                    statusLine
+                } else {
+                    emptyState
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(28)
             .background(Theme.card.opacity(0.55), in: RoundedRectangle(cornerRadius: 32))
         }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Text("No contacts yet")
+                .font(.headline)
+            Text("Tap + to invite someone from Contacts. They must Accept before you can talk.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+        }
+        .padding(20)
     }
 
     @ViewBuilder
@@ -111,7 +141,7 @@ struct HomeView: View {
             Button {
                 Task { await model.playClip(clip) }
             } label: {
-                Label("Play walkie", systemImage: "play.circle.fill")
+                Label(clip.fromUserId == model.selectedContactID ? "Play missed walkie" : "Play walkie", systemImage: "play.circle.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(14)
@@ -191,13 +221,20 @@ struct HomeView: View {
                 Circle()
                     .fill(selected ? Theme.accent.opacity(0.22) : Theme.card)
                     .overlay(Circle().stroke(selected ? Theme.accent : Color.white.opacity(0.12), lineWidth: selected ? 3 : 1))
-                    .shadow(color: selected ? Theme.accent.opacity(0.55) : .clear, radius: selected ? 10 : 0)
                     .frame(width: size, height: size)
                     .overlay(
                         Text(initials(for: contact))
                             .font(selected ? .title2.weight(.bold) : .headline)
                             .foregroundStyle(selected ? .white : Theme.muted)
                     )
+                if contact.unreadCount > 0 {
+                    Text("\(min(contact.unreadCount, 9))")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.black)
+                        .padding(5)
+                        .background(Theme.warning, in: Circle())
+                        .offset(x: 4, y: -size + 18)
+                }
                 Circle()
                     .fill(contact.online ? Theme.accent : Theme.muted)
                     .frame(width: 12, height: 12)
@@ -210,24 +247,43 @@ struct HomeView: View {
 
     private var identity: some View {
         VStack(spacing: 6) {
-            Text(model.selectedContact.displayName)
-                .font(.title.weight(.bold))
+            HStack(spacing: 8) {
+                Text(model.selectedContact?.displayName ?? "Walkie")
+                    .font(.title.weight(.bold))
+                if model.selectedContact?.favorite == true {
+                    Image(systemName: "star.fill").foregroundStyle(Theme.warning)
+                }
+                if model.selectedContact?.muted == true {
+                    Image(systemName: "bell.slash.fill").foregroundStyle(Theme.muted)
+                }
+            }
             Text(presenceText)
                 .font(.subheadline)
                 .foregroundStyle(holding ? Theme.accent : Theme.muted)
+            HStack(spacing: 16) {
+                Button("History") { showHistory = true }
+                if let contact = model.selectedContact {
+                    Button(contact.muted ? "Unmute" : "Mute") {
+                        Task { await model.setMuted(contact, muted: !contact.muted) }
+                    }
+                    Button("Favorite") {
+                        Task { await model.setFavorite(contact) }
+                    }
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.accent)
         }
     }
 
     private func holdButton(size: CGFloat) -> some View {
         ZStack {
             Circle()
-                .stroke(Theme.accent.opacity(holding && pulse ? 0.55 : 0.18), lineWidth: holding ? 8 : 3)
+                .stroke(Theme.accent.opacity(holding ? 0.7 : 0.22), lineWidth: holding ? 6 : 3)
                 .frame(width: size + 28, height: size + 28)
-                .scaleEffect(holding && pulse ? 1.08 : 1)
             Circle()
                 .fill(holding ? Theme.accent : Theme.card)
                 .frame(width: size, height: size)
-                .shadow(color: holding ? Theme.accent.opacity(0.7) : .clear, radius: holding ? 18 : 0)
             VStack(spacing: 8) {
                 Image(systemName: holding ? "waveform" : "mic.fill")
                     .font(.system(size: size * 0.22, weight: .bold))
@@ -236,24 +292,26 @@ struct HomeView: View {
             }
             .foregroundStyle(holding ? .black : .white)
         }
-        .animation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true), value: pulse)
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in
-                    guard !holding else { return }
+                    guard !holding, let contact = model.selectedContact else { return }
                     holding = true
-                    pulse = true
-                    Task { await model.startTalk(to: model.selectedContact) }
+                    Task { await model.startTalk(to: contact) }
                 }
                 .onEnded { _ in
-                    let contact = model.selectedContact
+                    guard let contact = model.selectedContact else {
+                        holding = false
+                        return
+                    }
                     holding = false
-                    pulse = false
                     Task { await model.finishTalk(to: contact) }
                 }
         )
         .accessibilityLabel(holding ? "Release to send" : "Hold to talk")
+        .opacity(model.selectedContact == nil ? 0.4 : 1)
+        .disabled(model.selectedContact == nil)
     }
 
     private var statusLine: some View {
@@ -263,11 +321,14 @@ struct HomeView: View {
             } else if let incoming = model.incomingFrom {
                 Text("\(incoming) is talking")
                     .foregroundStyle(Theme.accent)
+            } else if let status = model.lastSendStatus {
+                Text(status)
+                    .foregroundStyle(Theme.muted)
             } else if !model.inbox.isEmpty {
                 Text("Walkie clip ready")
                     .foregroundStyle(Theme.warning)
             } else {
-                Text(model.selectedContact.id == Contact.echo.id ? "Echo Test plays your clip back" : "Release to send")
+                Text("Release to send")
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -295,8 +356,13 @@ struct HomeView: View {
 
     private var presenceText: String {
         if holding { return "Release to send" }
-        if model.selectedContact.id == Contact.echo.id { return "Echo Test" }
-        return model.selectedContact.online ? "Online" : "Offline · clip if needed"
+        guard let contact = model.selectedContact else { return "Invite a friend to start" }
+        return contact.online ? "Online" : "Offline · clip if needed"
+    }
+
+    private var connectionLabel: String {
+        if holding { return "Talking" }
+        return model.isRealtimeConnected ? "Live" : "Connecting…"
     }
 
     private var durationText: String {
@@ -305,7 +371,6 @@ struct HomeView: View {
     }
 
     private func initials(for contact: Contact) -> String {
-        if contact.id == Contact.echo.id { return "E" }
         let letters = contact.displayName.split(separator: " ").prefix(2).compactMap(\.first)
         return letters.isEmpty ? "?" : String(letters).uppercased()
     }

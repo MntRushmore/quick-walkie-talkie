@@ -25,7 +25,22 @@
 	<key>LSApplicationLaunchProhibited</key>
 	<false/>
 	<key>NSContactsUsageDescription</key>
-	<string>Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.</string>
+	<string>Quick Walkie Talkie uses Contacts so you can pick someone to invite and send them a Messages invitation to download the app.</string>
+	<key>GIDClientID</key>
+	<string></string>
+	<key>GIDReversedClientID</key>
+	<string></string>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>talk.favorite</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Talk to favorite</string>
+			<key>UIApplicationShortcutItemIconType</key>
+			<string>UIApplicationShortcutIconTypeAudio</string>
+		</dict>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.</string>
 	<key>NSAppTransportSecurity</key>

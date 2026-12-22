@@ -26,6 +26,14 @@ struct SettingsView: View {
             NavigationLink(value: AppRoute.blocked) {
                 Text("Blocked")
             }
+            Toggle("Sounds", isOn: Binding(
+                get: { AppSettings.soundEnabled },
+                set: { AppSettings.soundEnabled = $0 }
+            ))
+            Toggle("Haptics", isOn: Binding(
+                get: { AppSettings.hapticsEnabled },
+                set: { AppSettings.hapticsEnabled = $0 }
+            ))
             Button("Sign Out") {
                 Task { await model.signOut() }
             }
@@ -48,12 +56,6 @@ struct ContactsManageView: View {
 
     var body: some View {
         List {
-            Button {
-                model.selectContact(Contact.echo.id)
-                model.showTalkScreen()
-            } label: {
-                contactLabel(.echo)
-            }
             ForEach(model.contacts) { contact in
                 Button {
                     model.selectContact(contact.id)

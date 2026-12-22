@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +39,7 @@ fun AuthScreen(model: WalkieViewModel) {
     var hinted by remember { mutableStateOf<String?>(null) }
     var awaiting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -48,6 +50,13 @@ fun AuthScreen(model: WalkieViewModel) {
         Spacer(Modifier.height(8.dp))
         Text("Hold to talk with friends on iPhone, Watch, and Android", color = WalkieMuted)
         Spacer(Modifier.height(28.dp))
+        Button(
+            onClick = { scope.launch { model.signInGoogle(context) } },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            shape = RoundedCornerShape(16.dp),
+        ) { Text("Sign in with Google") }
+        Spacer(Modifier.height(16.dp))
         if (!awaiting) {
             OutlinedTextField(
                 value = phone,

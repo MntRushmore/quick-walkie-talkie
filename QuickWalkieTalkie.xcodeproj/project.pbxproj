@@ -8,24 +8,31 @@
 
 /* Begin PBXBuildFile section */
 		B55A6727C92C4CC5695AD8D0 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7229CDC08ADDA4323DA42F71 /* AppDelegate.swift */; };
+		1B80FC79A0AED023F3909563 /* MessageComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E738CC6CF4E3CD661EE819 /* MessageComposeView.swift */; };
 		FD0A5E196AEE383C7574D0E2 /* QuickWalkieTalkieApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FAB89FB5C1C1D43856BD1CE /* QuickWalkieTalkieApp.swift */; };
 		70797DEDBE3D45F534CAE447 /* AddContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E2ACCCEA2F59EA975EE931 /* AddContactView.swift */; };
 		AF55CF0D992F304066EF6214 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30E9D937BFC97D3C6505BAE /* AuthView.swift */; };
+		A1406296466B4532A8D4104E /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF7B6AAE5A393240C98BE138 /* HistoryView.swift */; };
 		B2385451C5CF46186AE4CFCD /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7462E274D9B9BA638B27FB22 /* HomeView.swift */; };
+		28049B369A32BFFA764C6D26 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F54FAE7722493D40DBE352 /* OnboardingView.swift */; };
 		067A6118BD44EDEC937D8A21 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11317362B55882DB907395BE /* RootView.swift */; };
 		65550A129F3747F0DA3499F3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89674464BCEEC0A32A75E754 /* SettingsView.swift */; };
 		24B154DC859117300DE6D6BC /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 811142DD648077A2857B3BE2 /* Config.swift */; };
 		C9EC493F87563AB5EE02A41B /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20280489CD5DD13B6DDDD3E3 /* Models.swift */; };
 		A15992BFC3D80E98DA11784E /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9418D0F7EC208F12A435E0E8 /* APIClient.swift */; };
 		6C8EA56AE564F1A6B292F510 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B792A20BE8DE7B909D492882 /* AppModel.swift */; };
+		D17E762A16F2A3BF64D69D9C /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E450B9F76AAF50B33B5336 /* AppSettings.swift */; };
+		5C5ADCE81C1DAEA0B1A25846 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61619C665153010FB2AA2D97 /* AppleSignIn.swift */; };
 		BC8A14A6B0569D47FEE1C713 /* AudioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E28DE7CC0EFEA9747288CD /* AudioService.swift */; };
 		7DB42F6450006E31F2F773A4 /* ContactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 162D0AB986C29FC654BE45BD /* ContactsService.swift */; };
+		0A6B72BEE824D5CEB52944E5 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */; };
 		C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3E08D736F5C25A47D9382F /* Haptics.swift */; };
 		6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */; };
 		847806269D72103FE3875B71 /* PhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */; };
 		49D984F44F8B7D98EF6A08B3 /* RealtimeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72DE3243E5257DA318F12B90 /* RealtimeClient.swift */; };
 		3FDD978E424EC100A2ACAEF3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C393E1F09E3E4CB023B74A /* Theme.swift */; };
 		0D63F8FBE5923507832E6BA2 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 537B91067A81F5EA9D0A5916 /* AppDelegate.swift */; };
+		BD328E5BF8775AE93F5DFF63 /* ComplicationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F29803323FFEAFF167FC232 /* ComplicationController.swift */; };
 		B4CADE7AB705D874BEA4CF11 /* QuickWalkieTalkieApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9CD6D56FA370230930A4C02 /* QuickWalkieTalkieApp.swift */; };
 		2B745859CE03F6DBC04E5CF6 /* AddContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9F38AB87F8493704E3BDF6 /* AddContactView.swift */; };
 		4DB4B85A247DD385D40995E8 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03F7BA18161793A01EBF5153 /* AuthView.swift */; };
@@ -35,12 +42,16 @@
 		1EBC274F6EABA688056CDA0C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D301DC4A459B5407FB91072E /* RootView.swift */; };
 		C84DFF6528123496364EDFB1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C969E66F41163C1BB400F4 /* SettingsView.swift */; };
 		4048A8CD6EB237A927074A20 /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1356929CBED8BA2BA5BF64DD /* TalkView.swift */; };
+		AEB7F1C8E7CC3A8179A65E12 /* WatchHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE424EB834869DB87CDA8028 /* WatchHistoryView.swift */; };
 		CF1C47BF584B154210D28CA3 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 811142DD648077A2857B3BE2 /* Config.swift */; };
 		D1F155EC48F97919787E0EEF /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20280489CD5DD13B6DDDD3E3 /* Models.swift */; };
 		8A197D20653303334365B1C2 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9418D0F7EC208F12A435E0E8 /* APIClient.swift */; };
 		A43D43302D301CB76A3E7C37 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B792A20BE8DE7B909D492882 /* AppModel.swift */; };
+		66257E97F45F6998856AED28 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E450B9F76AAF50B33B5336 /* AppSettings.swift */; };
+		09DC327970D23EDC6227E5DB /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61619C665153010FB2AA2D97 /* AppleSignIn.swift */; };
 		7F310AA351E61CCC4C83B43F /* AudioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E28DE7CC0EFEA9747288CD /* AudioService.swift */; };
 		ABDE62ED7586AB36EB4CE2FD /* ContactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 162D0AB986C29FC654BE45BD /* ContactsService.swift */; };
+		4B2448B8A9A1B3E1F1958918 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */; };
 		6C43C64DB54ED99E8F33DBA1 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3E08D736F5C25A47D9382F /* Haptics.swift */; };
 		ED1050A9426942595338AF54 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */; };
 		FDDBC375300D8412D98B84D4 /* PhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */; };
@@ -82,21 +93,28 @@
 		20280489CD5DD13B6DDDD3E3 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		9418D0F7EC208F12A435E0E8 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		B792A20BE8DE7B909D492882 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		65E450B9F76AAF50B33B5336 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		61619C665153010FB2AA2D97 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
 		31E28DE7CC0EFEA9747288CD /* AudioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioService.swift; sourceTree = "<group>"; };
 		162D0AB986C29FC654BE45BD /* ContactsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsService.swift; sourceTree = "<group>"; };
+		45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 		EC3E08D736F5C25A47D9382F /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNumber.swift; sourceTree = "<group>"; };
 		72DE3243E5257DA318F12B90 /* RealtimeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeClient.swift; sourceTree = "<group>"; };
 		28C393E1F09E3E4CB023B74A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		7229CDC08ADDA4323DA42F71 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		22E738CC6CF4E3CD661EE819 /* MessageComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageComposeView.swift; sourceTree = "<group>"; };
 		0FAB89FB5C1C1D43856BD1CE /* QuickWalkieTalkieApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickWalkieTalkieApp.swift; sourceTree = "<group>"; };
 		B8E2ACCCEA2F59EA975EE931 /* AddContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContactView.swift; sourceTree = "<group>"; };
 		D30E9D937BFC97D3C6505BAE /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
+		EF7B6AAE5A393240C98BE138 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		7462E274D9B9BA638B27FB22 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		A2F54FAE7722493D40DBE352 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		11317362B55882DB907395BE /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		89674464BCEEC0A32A75E754 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		537B91067A81F5EA9D0A5916 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		8F29803323FFEAFF167FC232 /* ComplicationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComplicationController.swift; sourceTree = "<group>"; };
 		D9CD6D56FA370230930A4C02 /* QuickWalkieTalkieApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickWalkieTalkieApp.swift; sourceTree = "<group>"; };
 		5C9F38AB87F8493704E3BDF6 /* AddContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContactView.swift; sourceTree = "<group>"; };
 		03F7BA18161793A01EBF5153 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
@@ -106,6 +124,7 @@
 		D301DC4A459B5407FB91072E /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		05C969E66F41163C1BB400F4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		1356929CBED8BA2BA5BF64DD /* TalkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkView.swift; sourceTree = "<group>"; };
+		AE424EB834869DB87CDA8028 /* WatchHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHistoryView.swift; sourceTree = "<group>"; };
 		D15871F7272B30A9B4E7DA80 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EA26B2877B94D2355B27CF2D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -159,6 +178,7 @@
 			isa = PBXGroup;
 			children = (
 				7229CDC08ADDA4323DA42F71 /* AppDelegate.swift */,
+				22E738CC6CF4E3CD661EE819 /* MessageComposeView.swift */,
 				0FAB89FB5C1C1D43856BD1CE /* QuickWalkieTalkieApp.swift */,
 				D15871F7272B30A9B4E7DA80 /* Assets.xcassets */,
 				EA26B2877B94D2355B27CF2D /* PrivacyInfo.xcprivacy */,
@@ -174,7 +194,9 @@
 			children = (
 				B8E2ACCCEA2F59EA975EE931 /* AddContactView.swift */,
 				D30E9D937BFC97D3C6505BAE /* AuthView.swift */,
+				EF7B6AAE5A393240C98BE138 /* HistoryView.swift */,
 				7462E274D9B9BA638B27FB22 /* HomeView.swift */,
+				A2F54FAE7722493D40DBE352 /* OnboardingView.swift */,
 				11317362B55882DB907395BE /* RootView.swift */,
 				89674464BCEEC0A32A75E754 /* SettingsView.swift */,
 			);
@@ -185,6 +207,7 @@
 			isa = PBXGroup;
 			children = (
 				537B91067A81F5EA9D0A5916 /* AppDelegate.swift */,
+				8F29803323FFEAFF167FC232 /* ComplicationController.swift */,
 				D9CD6D56FA370230930A4C02 /* QuickWalkieTalkieApp.swift */,
 				3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */,
 				172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */,
@@ -206,6 +229,7 @@
 				D301DC4A459B5407FB91072E /* RootView.swift */,
 				05C969E66F41163C1BB400F4 /* SettingsView.swift */,
 				1356929CBED8BA2BA5BF64DD /* TalkView.swift */,
+				AE424EB834869DB87CDA8028 /* WatchHistoryView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -234,8 +258,11 @@
 			children = (
 				9418D0F7EC208F12A435E0E8 /* APIClient.swift */,
 				B792A20BE8DE7B909D492882 /* AppModel.swift */,
+				65E450B9F76AAF50B33B5336 /* AppSettings.swift */,
+				61619C665153010FB2AA2D97 /* AppleSignIn.swift */,
 				31E28DE7CC0EFEA9747288CD /* AudioService.swift */,
 				162D0AB986C29FC654BE45BD /* ContactsService.swift */,
+				45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */,
 				EC3E08D736F5C25A47D9382F /* Haptics.swift */,
 				5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */,
 				CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */,
@@ -347,18 +374,24 @@
 			buildActionMask = 2147483647;
 			files = (
 				B55A6727C92C4CC5695AD8D0 /* AppDelegate.swift in Sources */,
+				1B80FC79A0AED023F3909563 /* MessageComposeView.swift in Sources */,
 				FD0A5E196AEE383C7574D0E2 /* QuickWalkieTalkieApp.swift in Sources */,
 				70797DEDBE3D45F534CAE447 /* AddContactView.swift in Sources */,
 				AF55CF0D992F304066EF6214 /* AuthView.swift in Sources */,
+				A1406296466B4532A8D4104E /* HistoryView.swift in Sources */,
 				B2385451C5CF46186AE4CFCD /* HomeView.swift in Sources */,
+				28049B369A32BFFA764C6D26 /* OnboardingView.swift in Sources */,
 				067A6118BD44EDEC937D8A21 /* RootView.swift in Sources */,
 				65550A129F3747F0DA3499F3 /* SettingsView.swift in Sources */,
 				24B154DC859117300DE6D6BC /* Config.swift in Sources */,
 				C9EC493F87563AB5EE02A41B /* Models.swift in Sources */,
 				A15992BFC3D80E98DA11784E /* APIClient.swift in Sources */,
 				6C8EA56AE564F1A6B292F510 /* AppModel.swift in Sources */,
+				D17E762A16F2A3BF64D69D9C /* AppSettings.swift in Sources */,
+				5C5ADCE81C1DAEA0B1A25846 /* AppleSignIn.swift in Sources */,
 				BC8A14A6B0569D47FEE1C713 /* AudioService.swift in Sources */,
 				7DB42F6450006E31F2F773A4 /* ContactsService.swift in Sources */,
+				0A6B72BEE824D5CEB52944E5 /* GoogleSignIn.swift in Sources */,
 				C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */,
 				6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */,
 				847806269D72103FE3875B71 /* PhoneNumber.swift in Sources */,
@@ -372,6 +405,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0D63F8FBE5923507832E6BA2 /* AppDelegate.swift in Sources */,
+				BD328E5BF8775AE93F5DFF63 /* ComplicationController.swift in Sources */,
 				B4CADE7AB705D874BEA4CF11 /* QuickWalkieTalkieApp.swift in Sources */,
 				2B745859CE03F6DBC04E5CF6 /* AddContactView.swift in Sources */,
 				4DB4B85A247DD385D40995E8 /* AuthView.swift in Sources */,
@@ -381,12 +415,16 @@
 				1EBC274F6EABA688056CDA0C /* RootView.swift in Sources */,
 				C84DFF6528123496364EDFB1 /* SettingsView.swift in Sources */,
 				4048A8CD6EB237A927074A20 /* TalkView.swift in Sources */,
+				AEB7F1C8E7CC3A8179A65E12 /* WatchHistoryView.swift in Sources */,
 				CF1C47BF584B154210D28CA3 /* Config.swift in Sources */,
 				D1F155EC48F97919787E0EEF /* Models.swift in Sources */,
 				8A197D20653303334365B1C2 /* APIClient.swift in Sources */,
 				A43D43302D301CB76A3E7C37 /* AppModel.swift in Sources */,
+				66257E97F45F6998856AED28 /* AppSettings.swift in Sources */,
+				09DC327970D23EDC6227E5DB /* AppleSignIn.swift in Sources */,
 				7F310AA351E61CCC4C83B43F /* AudioService.swift in Sources */,
 				ABDE62ED7586AB36EB4CE2FD /* ContactsService.swift in Sources */,
+				4B2448B8A9A1B3E1F1958918 /* GoogleSignIn.swift in Sources */,
 				6C43C64DB54ED99E8F33DBA1 /* Haptics.swift in Sources */,
 				ED1050A9426942595338AF54 /* KeychainStore.swift in Sources */,
 				FDDBC375300D8412D98B84D4 /* PhoneNumber.swift in Sources */,
@@ -452,13 +490,14 @@
 				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
+				APS_ENVIRONMENT = development;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie uses Contacts so you can pick someone to invite and send them a Messages invitation to download the app.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -480,13 +519,14 @@
 				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
+				APS_ENVIRONMENT = production;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Quick Walkie Talkie";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie can optionally look up friends from your contacts so you can invite them by phone number.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Quick Walkie Talkie uses Contacts so you can pick someone to invite and send them a Messages invitation to download the app.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quick Walkie Talkie uses the microphone so you can hold to talk and send a short voice message.";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -508,7 +548,8 @@
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
+				APS_ENVIRONMENT = development;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = QuickWalkieTalkie/Info.plist;
@@ -535,7 +576,8 @@
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
+				APS_ENVIRONMENT = production;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = QuickWalkieTalkie/Info.plist;

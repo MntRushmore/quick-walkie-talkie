@@ -19,7 +19,7 @@ struct AddContactView: View {
             }
             ForEach(contacts) { contact in
                 Button {
-                    Task { _ = await model.sendInvite(phone: contact.phone) }
+                    Task { _ = await model.sendInvite(phone: contact.phone, contactName: contact.name) }
                 } label: {
                     VStack(alignment: .leading) {
                         Text(contact.name)

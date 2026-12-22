@@ -14,6 +14,7 @@ import com.rushilchopra.quickwalkietalkie.data.ApiClient
 import com.rushilchopra.quickwalkietalkie.data.ApiException
 import com.rushilchopra.quickwalkietalkie.data.Contact
 import com.rushilchopra.quickwalkietalkie.data.Invite
+import com.rushilchopra.quickwalkietalkie.data.InviteCopy
 import com.rushilchopra.quickwalkietalkie.data.PhoneNumber
 import com.rushilchopra.quickwalkietalkie.data.SessionStore
 import com.rushilchopra.quickwalkietalkie.data.UserProfile
@@ -49,8 +50,14 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var inbox by mutableStateOf<List<VoiceClip>>(emptyList())
         private set
-    var selectedContactId by mutableStateOf(Contact.echo.id)
+    var selectedContactId by mutableStateOf("")
         private set
+    var history by mutableStateOf<List<VoiceClip>>(emptyList())
+        private set
+    var lastSendStatus by mutableStateOf<String?>(null)
+        private set
+    var showOnboarding by mutableStateOf(!store.didOnboard)
+    var pendingSms by mutableStateOf<Pair<String, String>?>(null)
     var recentIds by mutableStateOf(store.recentTalk)
         private set
     var errorMessage by mutableStateOf<String?>(null)
@@ -70,16 +77,15 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
 
     val carouselContacts: List<Contact>
         get() {
-            val all = listOf(Contact.echo) + contacts
-            return all.sortedWith(
-                compareBy<Contact> { recentIds.indexOf(it.id).let { idx -> if (idx < 0) Int.MAX_VALUE else idx } }
-                    .thenBy { if (it.id == Contact.echo.id) 0 else 1 }
+            return contacts.sortedWith(
+                compareByDescending<Contact> { it.favorite }
+                    .thenBy { recentIds.indexOf(it.id).let { idx -> if (idx < 0) Int.MAX_VALUE else idx } }
                     .thenBy { it.displayName.lowercase() },
             )
         }
 
-    val selectedContact: Contact
-        get() = carouselContacts.firstOrNull { it.id == selectedContactId } ?: Contact.echo
+    val selectedContact: Contact?
+        get() = carouselContacts.firstOrNull { it.id == selectedContactId } ?: carouselContacts.firstOrNull()
 
     fun bootstrap() {
         val token = store.token ?: return
@@ -100,7 +106,10 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectContact(id: String) {
-        if (carouselContacts.any { it.id == id }) selectedContactId = id
+        if (carouselContacts.any { it.id == id }) {
+            selectedContactId = id
+            loadHistory()
+        }
     }
 
     suspend fun requestOtp(phone: String): Pair<String, String?>? {
@@ -123,6 +132,21 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
             .isSuccess
     }
 
+    suspend fun signInGoogle(activityContext: android.content.Context): Boolean {
+        return try {
+            withContext(Dispatchers.IO) { api.wake() }
+            val (token, name, nonce) = GoogleSignInHelper.signIn(activityContext)
+            val response = withContext(Dispatchers.IO) { api.signInGoogle(token, name, nonce) }
+            completeSignIn(response.token, response.user)
+            true
+        } catch (error: androidx.credentials.exceptions.GetCredentialCancellationException) {
+            false
+        } catch (error: Exception) {
+            errorMessage = error.message
+            false
+        }
+    }
+
     suspend fun sendInvite(phone: String): Boolean {
         val e164 = PhoneNumber.toE164(phone) ?: run {
             errorMessage = "Enter a valid phone number."
@@ -132,7 +156,8 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
         return try {
             withContext(Dispatchers.IO) { api.sendInvite(e164) }
             refreshAll()
-            statusMessage = "Invite sent"
+            statusMessage = "Invite sent. They must Accept before you can talk."
+            pendingSms = e164 to InviteCopy.message(user?.displayName)
             true
         } catch (error: Exception) {
             errorMessage = error.message
@@ -158,16 +183,16 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun startTalk() {
+        val contact = selectedContact ?: return
         errorMessage = null
+        lastSendStatus = null
         try {
             audio.startRecording()
             isRecording = true
             recordingStartedAt = System.currentTimeMillis()
             vibrate(30)
-            markRecent(selectedContact.id)
-            if (selectedContact.id != Contact.echo.id) {
-                sendSocket(JSONObject().put("type", "talk_start").put("toUserId", selectedContact.id))
-            }
+            markRecent(contact.id)
+            sendSocket(JSONObject().put("type", "talk_start").put("toUserId", contact.id))
         } catch (_: Exception) {
             errorMessage = "Could not start recording. Allow microphone access."
         }
@@ -177,11 +202,9 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
         val recorded = audio.stopRecording() ?: return
         isRecording = false
         vibrate(20)
-        val contact = selectedContact
-        if (contact.id == Contact.echo.id) {
-            audio.play(recorded.first)
-            return
-        }
+        val contact = selectedContact ?: return
+        val nonce = java.util.UUID.randomUUID().toString()
+        lastSendStatus = "Sending…"
         val encoded = android.util.Base64.encodeToString(recorded.first, android.util.Base64.NO_WRAP)
         sendSocket(
             JSONObject()
@@ -189,17 +212,25 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
                 .put("toUserId", contact.id)
                 .put("durationMs", recorded.second)
                 .put("mime", "audio/mp4")
-                .put("audio", encoded),
+                .put("audio", encoded)
+                .put("clientNonce", nonce),
         )
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { api.uploadClip(contact.id, recorded.first, recorded.second) }
+            runCatching { api.uploadClip(contact.id, recorded.first, recorded.second, nonce) }
+                .onSuccess { clip ->
+                    lastSendStatus = if (clip.deliveredAt != null) "Delivered" else "Sent"
+                    loadHistory()
+                }
+                .onFailure {
+                    lastSendStatus = if (realtimeConnected) "Sent live" else "Could not send"
+                }
         }
     }
 
     fun playClip(clip: VoiceClip) = viewModelScope.launch {
         try {
             val data = withContext(Dispatchers.IO) { api.downloadClip(clip.id) }
-            audio.play(data)
+            if (store.soundEnabled) audio.play(data)
             withContext(Dispatchers.IO) { api.markPlayed(clip.id) }
             if (clip.fromUserId.isNotBlank()) markRecent(clip.fromUserId, focus = true)
             refreshAll()
@@ -276,8 +307,9 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
             outgoingInvites = invites.second
             inbox = clips
             if (carouselContacts.none { it.id == selectedContactId }) {
-                selectedContactId = carouselContacts.firstOrNull()?.id ?: Contact.echo.id
+                selectedContactId = carouselContacts.firstOrNull()?.id.orEmpty()
             }
+            loadHistory()
         } catch (error: ApiException) {
             if (error.unauthorized) signOutLocal() else errorMessage = error.message
         } catch (error: Exception) {
@@ -340,7 +372,7 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
                 incomingFrom = null
                 val audioB64 = event.optString("audio")
                 if (audioB64.isNotBlank()) {
-                    audio.play(android.util.Base64.decode(audioB64, android.util.Base64.DEFAULT))
+                    if (store.soundEnabled) audio.play(android.util.Base64.decode(audioB64, android.util.Base64.DEFAULT))
                     vibrate(40)
                 } else {
                     val clipId = event.optString("clipId")
@@ -385,11 +417,69 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
         incomingInvites = emptyList()
         outgoingInvites = emptyList()
         inbox = emptyList()
-        selectedContactId = Contact.echo.id
+        selectedContactId = ""
         realtimeConnected = false
+        history = emptyList()
+        lastSendStatus = null
     }
 
+    fun finishOnboarding() {
+        store.didOnboard = true
+        showOnboarding = false
+    }
+
+    fun openFromNotification(fromUserId: String, clipId: String) {
+        if (fromUserId.isNotBlank()) markRecent(fromUserId, focus = true)
+        viewModelScope.launch {
+            refreshAll()
+            inbox.firstOrNull { it.id == clipId }?.let { playClip(it) }
+        }
+    }
+
+    fun loadHistory() {
+        val contact = selectedContact ?: run {
+            history = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            history = runCatching { withContext(Dispatchers.IO) { api.history(contact.id) } }.getOrDefault(emptyList())
+        }
+    }
+
+    fun setMuted(contact: Contact, muted: Boolean) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.updateContact(contact.id, muted = muted) } }
+            .onSuccess { refreshAll() }
+            .onFailure { errorMessage = it.message }
+    }
+
+    fun setFavorite(contact: Contact) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.updateContact(contact.id, favorite = true) } }
+            .onSuccess {
+                store.favoriteId = contact.id
+                refreshAll()
+            }
+            .onFailure { errorMessage = it.message }
+    }
+
+    fun setNickname(contact: Contact, nickname: String) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { api.updateContact(contact.id, nickname = nickname) } }
+            .onSuccess { refreshAll() }
+            .onFailure { errorMessage = it.message }
+    }
+
+    fun toggleSound() {
+        store.soundEnabled = !store.soundEnabled
+    }
+
+    fun toggleHaptics() {
+        store.hapticsEnabled = !store.hapticsEnabled
+    }
+
+    val soundEnabled: Boolean get() = store.soundEnabled
+    val hapticsEnabled: Boolean get() = store.hapticsEnabled
+
     private fun vibrate(ms: Long) {
+        if (!store.hapticsEnabled) return
         val context = getApplication<Application>()
         val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
             context.getSystemService(VibratorManager::class.java).defaultVibrator

@@ -22,11 +22,11 @@ class AudioEngine(private val context: Context) {
         mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
         mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
         mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-        mediaRecorder.setAudioSamplingRate(16_000)
+        mediaRecorder.setAudioSamplingRate(22_050)
         mediaRecorder.setAudioChannels(1)
         mediaRecorder.setAudioEncodingBitRate(64_000)
         mediaRecorder.setOutputFile(file.absolutePath)
-        mediaRecorder.setMaxDuration(15_000)
+        mediaRecorder.setMaxDuration(20_000)
         mediaRecorder.prepare()
         mediaRecorder.start()
         recorder = mediaRecorder
