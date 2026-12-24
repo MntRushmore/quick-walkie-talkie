@@ -31,7 +31,7 @@ enum AppleSignInError: LocalizedError {
 }
 
 @MainActor
-final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate {
     private var continuation: CheckedContinuation<AppleSignInResult, Error>?
     private var rawNonce = ""
 
@@ -45,21 +45,11 @@ final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate,
             self.continuation = continuation
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
+            #if os(iOS)
             controller.presentationContextProvider = self
+            #endif
             controller.performRequests()
         }
-    }
-
-    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        #if os(iOS)
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        if let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first?.windows.first {
-            return window
-        }
-        return ASPresentationAnchor()
-        #else
-        return ASPresentationAnchor()
-        #endif
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
@@ -120,3 +110,15 @@ final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate,
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 }
+
+#if os(iOS)
+extension AppleSignInCoordinator: ASAuthorizationControllerPresentationContextProviding {
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first?.windows.first {
+            return window
+        }
+        return ASPresentationAnchor()
+    }
+}
+#endif

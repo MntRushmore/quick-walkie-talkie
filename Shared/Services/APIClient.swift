@@ -59,6 +59,15 @@ final class APIClient {
         let _: OKResponse = try await send("/me", method: "DELETE")
     }
 
+    func signInFirebase(idToken: String) async throws -> AuthResponse {
+        try await post("/auth/firebase", body: ["idToken": idToken], authed: false)
+    }
+
+    func linkPhoneFirebase(idToken: String) async throws -> UserProfile {
+        let response: MeResponse = try await post("/auth/link-phone/firebase", body: ["idToken": idToken])
+        return response.user
+    }
+
     func requestLinkPhone(phone: String) async throws -> OTPResponse {
         try await post("/auth/link-phone/request", body: ["phone": phone])
     }

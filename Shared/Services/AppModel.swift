@@ -39,7 +39,8 @@ final class AppModel: ObservableObject {
     private var pendingPushToken: String?
     private let appleSignIn = AppleSignInCoordinator()
 
-    var isSignedIn: Bool { api.token != nil && user != nil }
+    /// A saved token means signed in; the profile may still be loading while the free server wakes up.
+    var isSignedIn: Bool { api.token != nil }
 
     var carouselContacts: [Contact] {
         contacts.sorted { lhs, rhs in
@@ -98,20 +99,35 @@ final class AppModel: ObservableObject {
         }.store(in: &cancellables)
         if let token = KeychainStore.loadToken() {
             api.token = token
+            // Show the cached profile right away so a slow or unreachable server never looks like a sign-out.
+            user = SessionProfileCache.load()
             Task { await restoreSession() }
         }
         Task { await api.wake() }
     }
 
     func restoreSession() async {
-        do {
-            user = try await api.me()
-            await refreshAll()
-            connectRealtime()
-            requestPush()
-            startPolling()
-        } catch {
-            signOutLocal()
+        var attempt = 0
+        while api.token != nil {
+            do {
+                let profile = try await api.me()
+                user = profile
+                SessionProfileCache.save(profile)
+                await refreshAll()
+                connectRealtime()
+                requestPush()
+                startPolling()
+                return
+            } catch APIClientError.unauthorized {
+                // The server rejected the session: this is the only case that signs out locally.
+                signOutLocal()
+                return
+            } catch {
+                // Network error, timeout, or the free server waking up: keep the session and retry.
+                attempt += 1
+                let delay = UInt64(min(30, 2 * attempt)) * 1_000_000_000
+                try? await Task.sleep(nanoseconds: delay)
+            }
         }
     }
 
@@ -119,6 +135,7 @@ final class AppModel: ObservableObject {
         api.token = response.token
         KeychainStore.saveToken(response.token)
         user = response.user
+        SessionProfileCache.save(response.user)
         await refreshAll()
         connectRealtime()
         requestPush()
@@ -166,6 +183,21 @@ final class AppModel: ObservableObject {
 
     func refreshAll() async {
         guard api.token != nil else { return }
+        if user == nil {
+            // Session kept through an earlier network failure before any profile was cached.
+            do {
+                let profile = try await api.me()
+                user = profile
+                SessionProfileCache.save(profile)
+            } catch APIClientError.unauthorized {
+                signOutLocal()
+                return
+            } catch {
+                return
+            }
+        } else if let user {
+            SessionProfileCache.save(user)
+        }
         do {
             async let contactsTask = api.contacts()
             async let invitesTask = api.invites()
@@ -346,6 +378,7 @@ final class AppModel: ObservableObject {
         }
         do {
             user = try await api.updateDisplayName(trimmed)
+            if let user { SessionProfileCache.save(user) }
             Haptics.success()
             return true
         } catch {
@@ -552,6 +585,7 @@ final class AppModel: ObservableObject {
         stopPolling()
         realtime.disconnect()
         KeychainStore.clear()
+        SessionProfileCache.clear()
         api.token = nil
         user = nil
         contacts = []
@@ -570,4 +604,24 @@ struct InviteMessageDraft: Identifiable, Equatable {
     let phone: String
     let body: String
     let contactName: String?
+}
+
+/// Last known signed-in profile, kept on device so the app stays signed in while the server is unreachable.
+enum SessionProfileCache {
+    private static let key = "qwt.cachedProfile"
+
+    static func save(_ profile: UserProfile) {
+        if let data = try? JSONEncoder().encode(profile) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+
+    static func load() -> UserProfile? {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(UserProfile.self, from: data)
+    }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
 }

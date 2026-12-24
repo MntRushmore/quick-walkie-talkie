@@ -26,6 +26,13 @@ enum PhoneNumber {
         return e164
     }
 
+    /// App Review demo number; it signs in with the fixed server code and never needs an SMS.
+    static let reviewNumber = "+15550100100"
+
+    static func isReviewNumber(_ e164: String) -> Bool {
+        e164 == reviewNumber
+    }
+
     static func pretty(_ raw: String) -> String {
         let digits = raw.filter(\.isNumber)
         if raw.hasPrefix("+1"), digits.count == 11 {

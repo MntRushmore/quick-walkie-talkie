@@ -47,6 +47,21 @@ Useful URLs after deploy:
 
 If Twilio credentials are unset, or `DEV_OTP=1`, the API logs the 6-digit code and returns `devCode` so you can test immediately.
 
+In production without Twilio, `POST /auth/otp/request` returns `503` with `smsUnavailable: true` instead of claiming a code was sent. Real phone codes are sent by **Firebase Phone Authentication** in the iPhone and Android apps: the app verifies the SMS with Firebase, then posts the Firebase ID token to `POST /auth/firebase` (sign in) or `POST /auth/link-phone/firebase` (link a phone). The server verifies the token against `FIREBASE_PROJECT_ID`. The App Review demo number (`REVIEW_PHONE` / `REVIEW_OTP`, e.g. `+15550100100` / `424242`) always uses the fixed server code and never needs an SMS.
+
+### Saved accounts, contacts, and conversations
+
+Accounts, sessions, contacts, contact settings, invites, blocks, and conversation history are stored in a libsql database. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to a free Turso database so they survive restarts, redeploys, and free-tier spin-downs; without them the server uses a local SQLite file (`WALKIE_DB_PATH`). Clip audio is stored in the database too. Message history is kept with the account indefinitely; audio is kept for `CLIP_TTL_MS` (default 30 days) and only for the newest `CONVERSATION_AUDIO_CAP` clips per conversation (default 500). After audio is dropped, the history entry stays and playback returns `410`.
+
+| Variable | Purpose |
+| --- | --- |
+| `TURSO_DATABASE_URL` | `libsql://...` URL of the Turso database (free, no card). |
+| `TURSO_AUTH_TOKEN` | Turso database auth token. |
+| `CLIP_TTL_MS` | How long clip audio is kept, in ms (default `2592000000`, 30 days). |
+| `CONVERSATION_AUDIO_CAP` | Newest clips per conversation that keep audio (default `500`). |
+| `FIREBASE_PROJECT_ID` | Firebase project id used to verify Firebase phone ID tokens. |
+| `FCM_SERVICE_ACCOUNT_JSON` | Firebase service account JSON for Android push (FCM HTTP v1). |
+
 Production SMS needs:
 
 - `TWILIO_ACCOUNT_SID`
@@ -64,8 +79,8 @@ One account can register tokens for `ios`, `ipados`, `watchos`, and `android` at
 ### Deploy to Render
 
 1. Push this repo to GitHub/GitLab/Bitbucket.
-2. In Render, create a new Blueprint and point it at the repo. `render.yaml` provisions a free Node web service. SQLite and voice clips live under `/tmp`, which is ephemeral: a restart, redeploy, or free-tier spin-down clears accounts and stored clips.
-3. Fill the `sync: false` secrets (Twilio, APNs, optional FCM, optional App Review phone/OTP).
+2. In Render, create a new Blueprint and point it at the repo. `render.yaml` provisions a free Node web service. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` so accounts, contacts, and conversations persist. Without them, SQLite and voice clips live under `/tmp`, which is ephemeral: a restart, redeploy, or free-tier spin-down clears accounts and stored clips.
+3. Fill the `sync: false` secrets (Turso URL/token, APNs, optional Twilio, optional Firebase project id and FCM service account, optional App Review phone/OTP).
 4. After the first deploy, copy the `https://<service>.onrender.com` URL.
 5. Put that URL in `Shared/Config.swift` as `productionAPIBaseURL` and in the Android `API_BASE_URL` build field if it changes.
 6. Use these App Store Connect URLs:
@@ -83,6 +98,8 @@ Replace `support@quickwalkietalkie.app` on the Support page with your real suppo
 3. Confirm automatic signing and Team `SG4YJW2K5Z`.
 4. Enable **Sign in with Apple** and **Push Notifications** for both App IDs.
 5. Archive for App Store Connect with the **QuickWalkieTalkieAppStore** scheme and destination `generic/platform=iOS`. The universal iOS/iPadOS app embeds the Watch app.
+
+The iPhone/iPad target links FirebaseAuth and FirebaseCore (Swift Package Manager, firebase-ios-sdk 13.3.0+). Add `iOS/GoogleService-Info.plist` from the Firebase console to enable Firebase phone verification; without it the app falls back to the server's SMS code endpoint. The Watch app does not include Firebase and uses the server code endpoint.
 
 To regenerate the project:
 
@@ -105,7 +122,7 @@ cd android
 ./gradlew assembleDebug
 ```
 
-The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The app talks to `https://quick-walkie-talkie.onrender.com` and works without `google-services.json`. Drop a Firebase config at `android/app/google-services.json` to enable FCM token registration.
+The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The app talks to `https://quick-walkie-talkie.onrender.com` and works without `google-services.json`. Drop a Firebase config at `android/app/google-services.json` to enable FCM token registration and Firebase phone verification (SMS codes sent by Firebase).
 
 GitHub Actions workflow `.github/workflows/android.yml` builds and uploads the debug APK on pushes to `main`.
 

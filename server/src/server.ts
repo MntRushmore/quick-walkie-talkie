@@ -8,7 +8,8 @@ import { isSupportedClipMime, normalizeClipMime, playbackContentType } from "./c
 import { isValidPushToken, normalizePlatform, sendPushToUser, storedPushToken } from "./push.js";
 import { verifyAppleIdentityToken } from "./apple.js";
 import { verifyGoogleIdentityToken } from "./google.js";
-import { apnsEnabled, fcmEnabled, googleAuthEnabled, loadConfig, type AppConfig } from "./config.js";
+import { verifyFirebasePhoneToken } from "./firebase.js";
+import { apnsEnabled, fcmEnabled, googleAuthEnabled, loadConfig, smsEnabled, type AppConfig } from "./config.js";
 import { hashSecret, newId, newOtpCode, safeEqualHex } from "./crypto.js";
 import { WalkieDb, type InviteRow, type UserRow } from "./db.js";
 import { toE164 } from "./phone.js";
@@ -37,7 +38,7 @@ export type WalkieServer = {
 export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieServer {
   const config = loadConfig(overrides);
   mkdirSync(config.clipsDir, { recursive: true });
-  const db = new WalkieDb(config.dbPath);
+  const db = new WalkieDb({ path: config.dbPath, url: config.databaseUrl, authToken: config.databaseAuthToken });
   const app = express();
   const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 
@@ -77,9 +78,9 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     const phone = toE164(String(req.body?.phone ?? ""));
     const code = String(req.body?.code ?? "").trim();
     if (!phone || !/^\d{6}$/.test(code)) return badRequest(res, "Enter the 6-digit code.");
-    if (!consumeOtp(phone, code)) return unauthorized(res, "That code is invalid or expired.");
+    if (!(await consumeOtp(phone, code))) return unauthorized(res, "That code is invalid or expired.");
 
-    let user = db.getUserByPhone(phone);
+    let user = await db.getUserByPhone(phone);
     if (!user) {
       user = {
         id: newId(),
@@ -89,9 +90,9 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
         display_name: defaultName(phone),
         created_at: Date.now(),
       };
-      db.insertUser(user);
+      await db.insertUser(user);
     }
-    db.attachInvitesToUser(user.id, phone);
+    await db.attachInvitesToUser(user.id, phone);
     const token = await issueSession(config, db, user.id);
     res.json({ token, user: publicUser(user) });
   });
@@ -103,7 +104,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     if (!identityToken) return badRequest(res, "Missing Apple identity token.");
     try {
       const identity = await verifyAppleIdentityToken(config, identityToken, nonce || undefined);
-      let user = db.getUserByAppleSub(identity.sub);
+      let user = await db.getUserByAppleSub(identity.sub);
       if (!user) {
         user = {
           id: newId(),
@@ -113,10 +114,10 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
           display_name: fullName || "Quick Walkie Talkie User",
           created_at: Date.now(),
         };
-        db.insertUser(user);
+        await db.insertUser(user);
       } else if (fullName && user.display_name === "Quick Walkie Talkie User") {
-        db.updateUser(user.id, { display_name: fullName });
-        user = db.getUser(user.id)!;
+        await db.updateUser(user.id, { display_name: fullName });
+        user = (await db.getUser(user.id))!;
       }
       const token = await issueSession(config, db, user.id);
       res.json({ token, user: publicUser(user) });
@@ -136,7 +137,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     if (!identityToken) return badRequest(res, "Missing Google identity token.");
     try {
       const identity = await verifyGoogleIdentityToken(config, identityToken, nonce || undefined);
-      let user = db.getUserByGoogleSub(identity.sub);
+      let user = await db.getUserByGoogleSub(identity.sub);
       if (!user) {
         user = {
           id: newId(),
@@ -146,10 +147,10 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
           display_name: fullName || identity.name || "Quick Walkie Talkie User",
           created_at: Date.now(),
         };
-        db.insertUser(user);
+        await db.insertUser(user);
       } else if ((fullName || identity.name) && user.display_name === "Quick Walkie Talkie User") {
-        db.updateUser(user.id, { display_name: fullName || identity.name || user.display_name });
-        user = db.getUser(user.id)!;
+        await db.updateUser(user.id, { display_name: fullName || identity.name || user.display_name });
+        user = (await db.getUser(user.id))!;
       }
       const token = await issueSession(config, db, user.id);
       res.json({ token, user: publicUser(user) });
@@ -159,36 +160,98 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     }
   });
 
+  app.get("/auth/phone/config", (_req, res) => {
+    res.json({
+      firebasePhone: Boolean(config.firebaseProjectId),
+      firebaseProjectId: config.firebaseProjectId || null,
+      smsOtp: smsEnabled(config) || config.devOtp,
+      reviewPhone: toE164(config.reviewPhone) || null,
+    });
+  });
+
+  app.post("/auth/firebase", async (req, res) => {
+    const idToken = String(req.body?.idToken ?? req.body?.identityToken ?? "");
+    if (!config.firebaseProjectId && config.firebaseAuthMode !== "test") {
+      return res.status(503).json({ error: "Phone sign-in is not configured on the server." });
+    }
+    if (!idToken) return badRequest(res, "Missing Firebase ID token.");
+    let phone: string;
+    try {
+      phone = (await verifyFirebasePhoneToken(config, idToken)).phone;
+    } catch (error) {
+      console.error("[quickwalkietalkie:firebase] ID token rejected", error instanceof Error ? error.message : error);
+      return unauthorized(res, "Phone verification could not be confirmed.");
+    }
+    let user = await db.getUserByPhone(phone);
+    if (!user) {
+      user = {
+        id: newId(),
+        apple_sub: null,
+        google_sub: null,
+        phone_e164: phone,
+        display_name: defaultName(phone),
+        created_at: Date.now(),
+      };
+      await db.insertUser(user);
+    }
+    await db.attachInvitesToUser(user.id, phone);
+    const token = await issueSession(config, db, user.id);
+    res.json({ token, user: publicUser(user) });
+  });
+
+  app.post("/auth/link-phone/firebase", requireAuth, async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const idToken = String(req.body?.idToken ?? req.body?.identityToken ?? "");
+    if (!config.firebaseProjectId && config.firebaseAuthMode !== "test") {
+      return res.status(503).json({ error: "Phone verification is not configured on the server." });
+    }
+    if (!idToken) return badRequest(res, "Missing Firebase ID token.");
+    let phone: string;
+    try {
+      phone = (await verifyFirebasePhoneToken(config, idToken)).phone;
+    } catch (error) {
+      console.error("[quickwalkietalkie:firebase] ID token rejected", error instanceof Error ? error.message : error);
+      return unauthorized(res, "Phone verification could not be confirmed.");
+    }
+    const existing = await db.getUserByPhone(phone);
+    if (existing && existing.id !== user.id) {
+      return conflict(res, "That phone number is already linked to another Quick Walkie Talkie account.");
+    }
+    await db.updateUser(user.id, { phone_e164: phone });
+    await db.attachInvitesToUser(user.id, phone);
+    res.json({ user: publicUser((await db.getUser(user.id))!) });
+  });
+
   app.get("/me", requireAuth, (req, res) => {
     res.json({ user: publicUser((req as AuthedRequest).user) });
   });
 
-  app.patch("/me", requireAuth, (req, res) => {
+  app.patch("/me", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
     const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
     if (!displayName || displayName.length > 40) return badRequest(res, "Display name must be 1–40 characters.");
-    db.updateUser(user.id, { display_name: displayName });
-    res.json({ user: publicUser(db.getUser(user.id)!) });
+    await db.updateUser(user.id, { display_name: displayName });
+    res.json({ user: publicUser((await db.getUser(user.id))!) });
   });
 
-  app.post("/auth/logout", requireAuth, (req, res) => {
-    db.deleteSession((req as AuthedRequest).jti);
+  app.post("/auth/logout", requireAuth, async (req, res) => {
+    await db.deleteSession((req as AuthedRequest).jti);
     res.json({ ok: true });
   });
 
-  app.delete("/me", requireAuth, (req, res) => {
+  app.delete("/me", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    for (const clip of db.listClipsForUser(user.id)) {
+    for (const clip of await db.listClipsForUser(user.id)) {
       safeUnlink(clip.path);
     }
-    db.deleteUser(user.id);
+    await db.deleteUser(user.id);
     res.json({ ok: true });
   });
 
   app.post("/auth/link-phone/request", requireAuth, async (req, res) => {
     const phone = toE164(String(req.body?.phone ?? ""));
     if (!phone) return badRequest(res, "Enter a valid phone number.");
-    const existing = db.getUserByPhone(phone);
+    const existing = await db.getUserByPhone(phone);
     const user = (req as AuthedRequest).user;
     if (existing && existing.id !== user.id) {
       return conflict(res, "That phone number is already linked to another Quick Walkie Talkie account.");
@@ -201,32 +264,32 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     const phone = toE164(String(req.body?.phone ?? ""));
     const code = String(req.body?.code ?? "").trim();
     if (!phone || !/^\d{6}$/.test(code)) return badRequest(res, "Enter the 6-digit code.");
-    if (!consumeOtp(phone, code)) return unauthorized(res, "That code is invalid or expired.");
-    const existing = db.getUserByPhone(phone);
+    if (!(await consumeOtp(phone, code))) return unauthorized(res, "That code is invalid or expired.");
+    const existing = await db.getUserByPhone(phone);
     if (existing && existing.id !== user.id) {
       return conflict(res, "That phone number is already linked to another Quick Walkie Talkie account.");
     }
-    db.updateUser(user.id, { phone_e164: phone });
-    db.attachInvitesToUser(user.id, phone);
-    res.json({ user: publicUser(db.getUser(user.id)!) });
+    await db.updateUser(user.id, { phone_e164: phone });
+    await db.attachInvitesToUser(user.id, phone);
+    res.json({ user: publicUser((await db.getUser(user.id))!) });
   });
 
-  const registerDevice = (req: Request, res: Response) => {
+  const registerDevice = async (req: Request, res: Response) => {
     const token = String(req.body?.token ?? "").trim();
     const platform = normalizePlatform(req.body?.platform, "watchos");
     if (!platform) return badRequest(res, "Invalid device platform.");
     if (!isValidPushToken(token, platform)) return badRequest(res, "Invalid push token.");
-    db.upsertDevice((req as AuthedRequest).user.id, storedPushToken(token, platform), Date.now(), platform);
+    await db.upsertDevice((req as AuthedRequest).user.id, storedPushToken(token, platform), Date.now(), platform);
     res.json({ ok: true, platform });
   };
 
   app.post("/devices/apns", requireAuth, registerDevice);
   app.post("/devices/push", requireAuth, registerDevice);
 
-  app.post("/contacts/lookup", requireAuth, (req, res) => {
+  app.post("/contacts/lookup", requireAuth, async (req, res) => {
     const phone = toE164(String(req.body?.phone ?? ""));
     if (!phone) return badRequest(res, "Enter a valid phone number.");
-    const found = db.getUserByPhone(phone);
+    const found = await db.getUserByPhone(phone);
     res.json({
       phone,
       registered: Boolean(found),
@@ -240,18 +303,18 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     if (!phone) return badRequest(res, "Enter a valid phone number.");
     if (user.phone_e164 && user.phone_e164 === phone) return badRequest(res, "You cannot invite your own number.");
 
-    const recipient = db.getUserByPhone(phone) ?? null;
+    const recipient = await db.getUserByPhone(phone) ?? null;
     if (recipient && recipient.id === user.id) return badRequest(res, "You cannot invite yourself.");
-    if (db.isBlocked(user.id, recipient?.id ?? null, phone) || (recipient && db.isBlocked(recipient.id, user.id, user.phone_e164))) {
+    if (await db.isBlocked(user.id, recipient?.id ?? null, phone) || (recipient && await db.isBlocked(recipient.id, user.id, user.phone_e164))) {
       return forbidden(res, "This person is blocked.");
     }
-    if (recipient && db.areFriends(user.id, recipient.id)) {
+    if (recipient && await db.areFriends(user.id, recipient.id)) {
       return conflict(res, "You are already connected.");
     }
 
-    const existing = db.pendingInviteBetween(user.id, phone);
+    const existing = await db.pendingInviteBetween(user.id, phone);
     if (existing) {
-      return res.json({ invite: publicInvite(existing) });
+      return res.json({ invite: await publicInvite(existing) });
     }
 
     const invite: InviteRow = {
@@ -262,10 +325,10 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       status: "pending",
       created_at: Date.now(),
     };
-    db.insertInvite(invite);
+    await db.insertInvite(invite);
 
     if (recipient) {
-      hub.send(recipient.id, { type: "invite", invite: publicInvite(invite, user) });
+      hub.send(recipient.id, { type: "invite", invite: await publicInvite(invite, user) });
       await sendPushToUser(config, db, recipient.id, {
         title: "Quick Walkie Talkie",
         body: `${user.display_name} wants to walkie-talkie`,
@@ -279,103 +342,104 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       );
     }
 
-    res.status(201).json({ invite: publicInvite(invite) });
+    res.status(201).json({ invite: await publicInvite(invite) });
   });
 
-  app.get("/invites", requireAuth, (req, res) => {
+  app.get("/invites", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    const incoming = db.listIncomingInvites(user.id, user.phone_e164).map((invite) => publicInvite(invite));
-    const outgoing = db.listOutgoingInvites(user.id).map((invite) => publicInvite(invite));
+    const incoming = await Promise.all((await db.listIncomingInvites(user.id, user.phone_e164)).map((invite) => publicInvite(invite)));
+    const outgoing = await Promise.all((await db.listOutgoingInvites(user.id)).map((invite) => publicInvite(invite)));
     res.json({ incoming, outgoing });
   });
 
-  app.post("/invites/:id/accept", requireAuth, (req, res) => {
+  app.post("/invites/:id/accept", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    const invite = db.getInvite(req.params.id);
+    const invite = await db.getInvite(req.params.id);
     if (!invite || invite.status !== "pending") return notFound(res, "Invite not found.");
     if (!isInviteRecipient(invite, user)) return forbidden(res, "This invite is not for you.");
-    const sender = db.getUser(invite.from_user_id);
+    const sender = await db.getUser(invite.from_user_id);
     if (!sender) return notFound(res, "Invite not found.");
-    if (db.eitherBlocked(user, sender)) return forbidden(res, "This person is blocked.");
+    if (await db.eitherBlocked(user, sender)) return forbidden(res, "This person is blocked.");
 
-    db.setInviteStatus(invite.id, "accepted", user.id);
-    db.addFriendship(user.id, sender.id, Date.now());
+    await db.setInviteStatus(invite.id, "accepted", user.id);
+    await db.addFriendship(user.id, sender.id, Date.now());
     hub.send(sender.id, { type: "invite_accepted", userId: user.id, displayName: user.display_name });
     hub.send(user.id, { type: "invite_accepted", userId: sender.id, displayName: sender.display_name });
     res.json({ ok: true, contact: publicContact(sender, hub.isOnline(sender.id)) });
   });
 
-  app.post("/invites/:id/decline", requireAuth, (req, res) => {
+  app.post("/invites/:id/decline", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    const invite = db.getInvite(req.params.id);
+    const invite = await db.getInvite(req.params.id);
     if (!invite || invite.status !== "pending") return notFound(res, "Invite not found.");
     if (!isInviteRecipient(invite, user)) return forbidden(res, "This invite is not for you.");
-    db.setInviteStatus(invite.id, "declined", user.id);
+    await db.setInviteStatus(invite.id, "declined", user.id);
     res.json({ ok: true });
   });
 
-  app.get("/contacts", requireAuth, (req, res) => {
+  app.get("/contacts", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    const unread = new Map(db.unreadCounts(user.id, Date.now()).map((row) => [row.from_user_id, Number(row.n)]));
-    const prefs = new Map(db.listContactPrefs(user.id).map((row) => [row.contact_id, row]));
-    const contacts = db.listFriendIds(user.id).flatMap((id) => {
-      const friend = db.getUser(id);
-      if (!friend || db.eitherBlocked(user, friend)) return [];
-      return [publicContact(friend, hub.isOnline(friend.id), prefs.get(id), unread.get(id) ?? 0)];
-    });
+    const unread = new Map((await db.unreadCounts(user.id, Date.now())).map((row) => [row.from_user_id, Number(row.n)]));
+    const prefs = new Map((await db.listContactPrefs(user.id)).map((row) => [row.contact_id, row]));
+    const contacts: ReturnType<typeof publicContact>[] = [];
+    for (const id of await db.listFriendIds(user.id)) {
+      const friend = await db.getUser(id);
+      if (!friend || (await db.eitherBlocked(user, friend))) continue;
+      contacts.push(publicContact(friend, hub.isOnline(friend.id), prefs.get(id), unread.get(id) ?? 0));
+    }
     res.json({ contacts });
   });
 
-  app.patch("/contacts/:userId", requireAuth, (req, res) => {
+  app.patch("/contacts/:userId", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
     const otherId = req.params.userId;
-    const other = db.getUser(otherId);
-    if (!other || !db.areFriends(user.id, otherId)) return notFound(res, "Contact not found.");
+    const other = await db.getUser(otherId);
+    if (!other || !await db.areFriends(user.id, otherId)) return notFound(res, "Contact not found.");
     const nicknameRaw = req.body?.nickname;
     const nickname =
       nicknameRaw === undefined ? undefined : nicknameRaw === null ? null : String(nicknameRaw).trim().slice(0, 40) || null;
     const muted = typeof req.body?.muted === "boolean" ? req.body.muted : undefined;
     const favorite = typeof req.body?.favorite === "boolean" ? req.body.favorite : undefined;
-    const pref = db.upsertContactPref(user.id, otherId, { nickname, muted, favorite });
-    const unread = db.unreadCounts(user.id, Date.now()).find((row) => row.from_user_id === otherId)?.n ?? 0;
+    const pref = await db.upsertContactPref(user.id, otherId, { nickname, muted, favorite });
+    const unread = (await db.unreadCounts(user.id, Date.now())).find((row) => row.from_user_id === otherId)?.n ?? 0;
     res.json({ contact: publicContact(other, hub.isOnline(other.id), pref, unread) });
   });
 
-  app.delete("/contacts/:userId", requireAuth, (req, res) => {
+  app.delete("/contacts/:userId", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
     const otherId = req.params.userId;
-    if (!db.areFriends(user.id, otherId)) return notFound(res, "Contact not found.");
-    db.removeFriendship(user.id, otherId);
-    db.declinePendingBetween(user.id, otherId);
+    if (!await db.areFriends(user.id, otherId)) return notFound(res, "Contact not found.");
+    await db.removeFriendship(user.id, otherId);
+    await db.declinePendingBetween(user.id, otherId);
     res.json({ ok: true });
   });
 
-  app.post("/contacts/:userId/block", requireAuth, (req, res) => {
+  app.post("/contacts/:userId/block", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    const other = db.getUser(req.params.userId);
+    const other = await db.getUser(req.params.userId);
     if (!other) return notFound(res, "Contact not found.");
     const phone = other.phone_e164 ?? `uid:${other.id}`;
-    db.addBlock(user.id, other.id, phone, Date.now());
-    db.removeFriendship(user.id, other.id);
-    db.declinePendingBetween(user.id, other.id);
+    await db.addBlock(user.id, other.id, phone, Date.now());
+    await db.removeFriendship(user.id, other.id);
+    await db.declinePendingBetween(user.id, other.id);
     res.json({ ok: true });
   });
 
-  app.get("/blocks", requireAuth, (req, res) => {
+  app.get("/blocks", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    const blocks = db.listBlocks(user.id).map((block) => {
-      const other = block.blocked_user_id ? db.getUser(block.blocked_user_id) : undefined;
+    const blocks = await Promise.all((await db.listBlocks(user.id)).map(async (block) => {
+      const other = block.blocked_user_id ? await db.getUser(block.blocked_user_id) : undefined;
       return {
         userId: block.blocked_user_id,
         phone: block.blocked_phone_e164.startsWith("uid:") ? null : block.blocked_phone_e164,
         displayName: other?.display_name ?? "Blocked contact",
       };
-    });
+    }));
     res.json({ blocks });
   });
 
-  app.delete("/blocks/:userId", requireAuth, (req, res) => {
-    db.removeBlock((req as AuthedRequest).user.id, req.params.userId);
+  app.delete("/blocks/:userId", requireAuth, async (req, res) => {
+    await db.removeBlock((req as AuthedRequest).user.id, req.params.userId);
     res.json({ ok: true });
   });
 
@@ -392,49 +456,55 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     res.status(stored.duplicate ? 200 : 201).json({ clip: stored.clip });
   });
 
-  app.get("/clips/history", requireAuth, (req, res) => {
+  app.get("/clips/history", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
     const withUserId = String(req.query.withUserId ?? "");
     if (!withUserId) return badRequest(res, "withUserId is required.");
-    if (!db.areFriends(user.id, withUserId) || db.eitherBlocked(user, db.getUser(withUserId)!)) {
+    if (!await db.areFriends(user.id, withUserId) || await db.eitherBlocked(user, (await db.getUser(withUserId))!)) {
       return forbidden(res, "Walkie-talkie is only available after both people accept.");
     }
-    const clips = db.listHistory(user.id, withUserId, Date.now()).map((clip) => publicClip(clip));
+    const clips = (await db.listHistory(user.id, withUserId, Date.now())).map((clip) => publicClip(clip));
     res.json({ clips });
   });
 
-  app.get("/clips/inbox", requireAuth, (req, res) => {
+  app.get("/clips/inbox", requireAuth, async (req, res) => {
     const user = (req as AuthedRequest).user;
-    db.markInboxDelivered(user.id, Date.now());
-    const clips = db.listInbox(user.id, Date.now()).map((clip) => publicClip(clip));
+    await db.markInboxDelivered(user.id, Date.now());
+    const clips = (await db.listInbox(user.id, Date.now())).map((clip) => publicClip(clip));
     res.json({ clips });
   });
 
-  app.get("/clips/:id", requireAuth, (req, res) => {
-    const clip = authorizedClip(req, res);
+  app.get("/clips/:id", requireAuth, async (req, res) => {
+    const clip = await authorizedClip(req, res);
     if (!clip) return;
     res.json({ clip: publicClip(clip) });
   });
 
-  app.get("/clips/:id/audio", requireAuth, (req, res) => {
-    const clip = authorizedClip(req, res);
+  app.get("/clips/:id/audio", requireAuth, async (req, res) => {
+    const clip = await authorizedClip(req, res);
     if (!clip) return;
     if (clip.to_user_id === (req as AuthedRequest).user.id) {
-      db.markClipDelivered(clip.id, Date.now());
+      await db.markClipDelivered(clip.id, Date.now());
+    }
+    const stored = await db.getClipAudio(clip.id);
+    if (stored && stored.length) {
+      res.setHeader("Content-Type", playbackContentType(clip.mime));
+      res.send(Buffer.from(stored));
+      return;
     }
     try {
       const bytes = readFileSync(clip.path);
       res.setHeader("Content-Type", playbackContentType(clip.mime));
       res.send(bytes);
     } catch {
-      notFound(res, "Clip expired.");
+      res.status(410).json({ error: "This message's audio is no longer available." });
     }
   });
 
-  app.post("/clips/:id/played", requireAuth, (req, res) => {
-    const clip = authorizedClip(req, res);
+  app.post("/clips/:id/played", requireAuth, async (req, res) => {
+    const clip = await authorizedClip(req, res);
     if (!clip) return;
-    db.markClipPlayed(clip.id, Date.now());
+    await db.markClipPlayed(clip.id, Date.now());
     res.json({ ok: true });
   });
 
@@ -450,18 +520,18 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     return "clip" in stored ? stored.clip.id : null;
   });
 
-  const cleanup = setInterval(() => purgeExpiredClips(), 60_000);
+  const cleanup = setInterval(() => void purgeExpiredClips().catch((error) => console.error("[quickwalkietalkie] clip cleanup failed", error)), 60_000);
   cleanup.unref();
 
   function requireAuth(req: Request, res: Response, next: NextFunction): void {
     const header = req.header("authorization") ?? "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-    void verifySession(config, db, token).then((session) => {
+    void verifySession(config, db, token).then(async (session) => {
       if (!session) {
         unauthorized(res, "Sign in required.");
         return;
       }
-      const user = db.getUser(session.userId);
+      const user = await db.getUser(session.userId);
       if (!user) {
         unauthorized(res, "Sign in required.");
         return;
@@ -474,19 +544,27 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
 
   async function issueOtp(phone: string, res: Response): Promise<void> {
     const now = Date.now();
-    if (db.countRecentOtpRequests(phone, now - OTP_WINDOW_MS) >= OTP_MAX_REQUESTS) {
+    if (await db.countRecentOtpRequests(phone, now - OTP_WINDOW_MS) >= OTP_MAX_REQUESTS) {
       res.status(429).json({ error: "Too many codes requested. Try again later." });
       return;
     }
-    db.insertOtpRequest(phone, now);
+    await db.insertOtpRequest(phone, now);
 
     const reviewPhone = toE164(config.reviewPhone);
     const isReview = Boolean(reviewPhone && config.reviewOtp && phone === reviewPhone);
     const code = isReview ? config.reviewOtp : newOtpCode();
-    db.insertOtp(newId(), phone, hashSecret(code, config.otpPepper), now + OTP_TTL_MS, now);
+    await db.insertOtp(newId(), phone, hashSecret(code, config.otpPepper), now + OTP_TTL_MS, now);
 
     if (!isReview) {
-      await sendSms(config, phone, `Your Quick Walkie Talkie code is ${code}. It expires in 10 minutes.`);
+      const sent = await sendSms(config, phone, `Your Quick Walkie Talkie code is ${code}. It expires in 10 minutes.`);
+      if (!sent && !config.devOtp) {
+        // Never claim a code was sent when no SMS provider delivered it.
+        res.status(503).json({
+          error: "Text-message codes are not available right now. Sign in with Apple or Google instead.",
+          smsUnavailable: true,
+        });
+        return;
+      }
     }
 
     const payload: Record<string, unknown> = { ok: true, phone, expiresInSec: OTP_TTL_MS / 1000 };
@@ -497,18 +575,18 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     res.json(payload);
   }
 
-  function consumeOtp(phone: string, code: string): boolean {
+  async function consumeOtp(phone: string, code: string): Promise<boolean> {
     const reviewPhone = toE164(config.reviewPhone);
     if (reviewPhone && config.reviewOtp && phone === reviewPhone && code === config.reviewOtp) {
-      const open = db.latestOpenOtp(phone);
-      if (open) db.consumeOtp(open.id);
+      const open = await db.latestOpenOtp(phone);
+      if (open) await db.consumeOtp(open.id);
       return true;
     }
-    const row = db.latestOpenOtp(phone);
+    const row = await db.latestOpenOtp(phone);
     if (!row || row.expires_at <= Date.now() || row.attempts >= OTP_MAX_ATTEMPTS) return false;
-    db.bumpOtpAttempts(row.id);
+    await db.bumpOtpAttempts(row.id);
     if (!safeEqualHex(row.code_hash, hashSecret(code, config.otpPepper))) return false;
-    db.consumeOtp(row.id);
+    await db.consumeOtp(row.id);
     return true;
   }
 
@@ -521,14 +599,14 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     notifyRealtime: boolean,
     clientNonce = "",
   ): Promise<{ clip: ReturnType<typeof publicClip>; duplicate?: boolean } | { error: string; status: number }> {
-    const from = db.getUser(fromUserId);
-    const to = db.getUser(toUserId);
+    const from = await db.getUser(fromUserId);
+    const to = await db.getUser(toUserId);
     if (!from || !to) return { error: "Contact not found.", status: 404 };
-    if (!db.areFriends(from.id, to.id) || db.eitherBlocked(from, to)) {
+    if (!await db.areFriends(from.id, to.id) || await db.eitherBlocked(from, to)) {
       return { error: "Walkie-talkie is only available after both people accept.", status: 403 };
     }
     if (clientNonce) {
-      const existing = db.getClipByNonce(from.id, clientNonce);
+      const existing = await db.getClipByNonce(from.id, clientNonce);
       if (existing) return { clip: publicClip(existing), duplicate: true };
     }
     let bytes: Buffer;
@@ -546,10 +624,9 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
 
     const storedMime = normalizeClipMime(mime, bytes);
     const id = newId();
-    const path = join(config.clipsDir, `${id}.m4a`);
-    writeFileSync(path, bytes);
+    const path = "";
     const now = Date.now();
-    db.insertClip({
+    await db.insertClip({
       id,
       from_user_id: from.id,
       to_user_id: to.id,
@@ -561,7 +638,8 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       played_at: null,
       delivered_at: hub.isOnline(to.id) ? now : null,
       client_nonce: clientNonce || null,
-    });
+      audio_expires_at: now + config.clipTtlMs,
+    }, bytes);
 
     if (notifyRealtime) {
       hub.send(to.id, {
@@ -573,7 +651,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       });
     }
 
-    if (!db.isMuted(to.id, from.id)) {
+    if (!await db.isMuted(to.id, from.id)) {
       await sendPushToUser(config, db, to.id, {
         title: "Quick Walkie Talkie",
         body: `${from.display_name} sent you a walkie-talkie message`,
@@ -581,14 +659,14 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
       });
     }
 
-    return { clip: publicClip(db.getClip(id)!) };
+    return { clip: publicClip((await db.getClip(id))!) };
   }
 
-  function authorizedClip(req: Request, res: Response) {
+  async function authorizedClip(req: Request, res: Response) {
     const user = (req as AuthedRequest).user;
-    const clip = db.getClip(req.params.id);
-    if (!clip || clip.expires_at <= Date.now()) {
-      notFound(res, "Clip expired.");
+    const clip = await db.getClip(req.params.id);
+    if (!clip) {
+      notFound(res, "Clip not found.");
       return null;
     }
     if (clip.to_user_id !== user.id && clip.from_user_id !== user.id) {
@@ -598,16 +676,16 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     return clip;
   }
 
-  function purgeExpiredClips(): void {
-    for (const clip of db.expiredClips(Date.now())) {
-      safeUnlink(clip.path);
-      db.deleteClip(clip.id);
-    }
+  async function purgeExpiredClips(): Promise<void> {
+    // Keep every message row (conversation history belongs to the account);
+    // only drop the audio bytes after the retention window or past the per-conversation cap.
+    await db.dropExpiredAudio(Date.now());
+    await db.dropAudioBeyondCap(config.conversationAudioCap);
   }
 
-  function publicInvite(invite: InviteRow, fromUser?: UserRow) {
-    const sender = fromUser ?? db.getUser(invite.from_user_id);
-    const recipient = invite.to_user_id ? db.getUser(invite.to_user_id) : db.getUserByPhone(invite.to_phone_e164);
+  async function publicInvite(invite: InviteRow, fromUser?: UserRow) {
+    const sender = fromUser ?? await db.getUser(invite.from_user_id);
+    const recipient = invite.to_user_id ? await db.getUser(invite.to_user_id) : await db.getUserByPhone(invite.to_phone_e164);
     return {
       id: invite.id,
       status: invite.status,
@@ -625,13 +703,13 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
     config,
     hub,
     listen: (port = config.port, host = config.host) =>
-      new Promise((resolve, reject) => {
+      db.ready.then(() => new Promise<number>((resolve, reject) => {
         server.listen(port, host, () => {
           const address = server.address();
           resolve(typeof address === "object" && address ? address.port : port);
         });
         server.on("error", reject);
-      }),
+      })),
     close: () =>
       new Promise((resolve, reject) => {
         clearInterval(cleanup);
@@ -639,7 +717,7 @@ export function createWalkieServer(overrides: Partial<AppConfig> = {}): WalkieSe
         server.closeAllConnections();
         server.close((error) => {
           setTimeout(() => {
-            db.close();
+            void db.close();
             if (error) reject(error);
             else resolve();
           }, 20);
@@ -688,6 +766,8 @@ function publicClip(clip: {
   expires_at: number;
   played_at?: number | null;
   delivered_at?: number | null;
+  audio_expires_at?: number | null;
+  has_audio?: number | null;
 }) {
   return {
     id: clip.id,
@@ -699,6 +779,10 @@ function publicClip(clip: {
     expiresAt: clip.expires_at,
     playedAt: clip.played_at ?? null,
     deliveredAt: clip.delivered_at ?? null,
+    audioAvailable:
+      clip.has_audio == null
+        ? (clip.audio_expires_at ?? clip.expires_at) > Date.now()
+        : Boolean(clip.has_audio) && (clip.audio_expires_at ?? clip.expires_at) > Date.now(),
   };
 }
 

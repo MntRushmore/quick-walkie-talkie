@@ -84,6 +84,7 @@ struct LinkPhoneView: View {
     @State private var code = ""
     @State private var normalized = ""
     @State private var awaitingCode = false
+    @State private var firebaseVerificationID: String?
 
     var body: some View {
         NavigationStack {
@@ -117,8 +118,14 @@ struct LinkPhoneView: View {
             return
         }
         do {
-            let response = try await model.api.requestLinkPhone(phone: e164)
-            normalized = response.phone
+            normalized = e164
+            if FirebasePhoneAuth.isAvailable {
+                firebaseVerificationID = try await FirebasePhoneAuth.sendCode(to: e164)
+            } else {
+                firebaseVerificationID = nil
+                let response = try await model.api.requestLinkPhone(phone: e164)
+                normalized = response.phone
+            }
             awaitingCode = true
         } catch {
             model.errorMessage = error.localizedDescription
@@ -127,7 +134,12 @@ struct LinkPhoneView: View {
 
     private func verify() async {
         do {
-            model.user = try await model.api.verifyLinkPhone(phone: normalized, code: code.filter(\.isNumber))
+            if let verificationID = firebaseVerificationID {
+                let idToken = try await FirebasePhoneAuth.confirmCode(verificationID: verificationID, code: code.filter(\.isNumber))
+                model.user = try await model.api.linkPhoneFirebase(idToken: idToken)
+            } else {
+                model.user = try await model.api.verifyLinkPhone(phone: normalized, code: code.filter(\.isNumber))
+            }
             await model.refreshAll()
             dismiss()
         } catch {

@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import Database from "better-sqlite3";
+import { createClient, type Client, type InValue, type Row } from "@libsql/client";
 
 export type UserRow = {
   id: string;
@@ -41,6 +41,8 @@ export type ClipRow = {
   played_at: number | null;
   delivered_at: number | null;
   client_nonce: string | null;
+  audio_expires_at?: number | null;
+  has_audio?: number | null;
 };
 
 export type ContactPrefRow = {
@@ -52,8 +54,6 @@ export type ContactPrefRow = {
 };
 
 const SCHEMA = `
-PRAGMA foreign_keys = ON;
-PRAGMA journal_mode = WAL;
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -135,6 +135,8 @@ CREATE TABLE IF NOT EXISTS voice_clips (
   played_at INTEGER,
   delivered_at INTEGER,
   client_nonce TEXT,
+  audio BLOB,
+  audio_expires_at INTEGER,
   FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (to_user_id) REFERENCES users(id) ON DELETE CASCADE
 );
@@ -157,38 +159,99 @@ CREATE INDEX IF NOT EXISTS idx_clips_to ON voice_clips(to_user_id, expires_at);
 CREATE INDEX IF NOT EXISTS idx_clips_nonce ON voice_clips(from_user_id, client_nonce);
 `;
 
-export class WalkieDb {
-  readonly sqlite: Database.Database;
-  private closed = false;
+export type WalkieDbOptions = {
+  /** Local SQLite file path (used when no remote URL is configured). */
+  path: string;
+  /** libsql:// or https:// URL of a Turso database. */
+  url?: string;
+  authToken?: string;
+};
 
-  constructor(path: string) {
-    if (path !== ":memory:") {
-      mkdirSync(dirname(path), { recursive: true });
+export class WalkieDb {
+  readonly client: Client;
+  readonly remote: boolean;
+  private closed = false;
+  readonly ready: Promise<void>;
+
+  constructor(options: string | WalkieDbOptions) {
+    const opts: WalkieDbOptions = typeof options === "string" ? { path: options } : options;
+    const url = opts.url?.trim();
+    this.remote = Boolean(url && !url.startsWith("file:"));
+    if (url) {
+      this.client = createClient({ url, authToken: opts.authToken || undefined });
+    } else {
+      if (opts.path !== ":memory:") {
+        mkdirSync(dirname(opts.path), { recursive: true });
+      }
+      this.client = createClient({ url: opts.path === ":memory:" ? ":memory:" : `file:${opts.path}` });
     }
-    this.sqlite = new Database(path);
-    this.sqlite.exec(SCHEMA);
-    this.migrate();
+    this.ready = this.init();
+    // Surface init errors on first query rather than as an unhandled rejection.
+    this.ready.catch(() => undefined);
   }
 
-  private migrate(): void {
-    const deviceColumns = this.sqlite.prepare("PRAGMA table_info(devices)").all() as { name: string }[];
+  private async init(): Promise<void> {
+    if (!this.remote) {
+      await this.client.execute("PRAGMA foreign_keys = ON");
+      try {
+        await this.client.execute("PRAGMA journal_mode = WAL");
+      } catch {
+        // WAL is unavailable for in-memory databases.
+      }
+    }
+    for (const statement of splitStatements(SCHEMA)) {
+      await this.client.execute(statement);
+    }
+    await this.migrate();
+  }
+
+  private async exec(sql: string): Promise<void> {
+    for (const statement of splitStatements(sql)) {
+      await this.client.execute(statement);
+    }
+  }
+
+  private async get<T>(sql: string, args: InValue[]): Promise<T | undefined> {
+    const result = await this.client.execute({ sql, args });
+    const row = result.rows[0];
+    return row ? (normalizeRow(row) as T) : undefined;
+  }
+
+  private async all<T>(sql: string, args: InValue[]): Promise<T[]> {
+    const result = await this.client.execute({ sql, args });
+    return result.rows.map((row) => normalizeRow(row) as T);
+  }
+
+  private async run(sql: string, args: InValue[]): Promise<void> {
+    await this.client.execute({ sql, args });
+  }
+
+  private async migrate(): Promise<void> {
+    const deviceColumns = await this.all<{ name: string }>("PRAGMA table_info(devices)", []);
     if (!deviceColumns.some((column) => column.name === "platform")) {
-      this.sqlite.exec("ALTER TABLE devices ADD COLUMN platform TEXT NOT NULL DEFAULT 'watchos'");
+      await this.exec("ALTER TABLE devices ADD COLUMN platform TEXT NOT NULL DEFAULT 'watchos'");
     }
-    const userColumns = this.sqlite.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+    const userColumns = await this.all<{ name: string }>("PRAGMA table_info(users)", []);
     if (!userColumns.some((column) => column.name === "google_sub")) {
-      this.sqlite.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
-      this.sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)");
+      await this.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+      await this.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)");
     }
-    const clipColumns = this.sqlite.prepare("PRAGMA table_info(voice_clips)").all() as { name: string }[];
+    const clipColumns = await this.all<{ name: string }>("PRAGMA table_info(voice_clips)", []);
     if (!clipColumns.some((column) => column.name === "delivered_at")) {
-      this.sqlite.exec("ALTER TABLE voice_clips ADD COLUMN delivered_at INTEGER");
+      await this.exec("ALTER TABLE voice_clips ADD COLUMN delivered_at INTEGER");
     }
     if (!clipColumns.some((column) => column.name === "client_nonce")) {
-      this.sqlite.exec("ALTER TABLE voice_clips ADD COLUMN client_nonce TEXT");
-      this.sqlite.exec("CREATE INDEX IF NOT EXISTS idx_clips_nonce ON voice_clips(from_user_id, client_nonce)");
+      await this.exec("ALTER TABLE voice_clips ADD COLUMN client_nonce TEXT");
+      await this.exec("CREATE INDEX IF NOT EXISTS idx_clips_nonce ON voice_clips(from_user_id, client_nonce)");
     }
-    this.sqlite.exec(`
+    const clipColumnsAfter = await this.all<{ name: string }>("PRAGMA table_info(voice_clips)", []);
+    if (!clipColumnsAfter.some((column) => column.name === "audio")) {
+      await this.exec("ALTER TABLE voice_clips ADD COLUMN audio BLOB");
+    }
+    if (!clipColumnsAfter.some((column) => column.name === "audio_expires_at")) {
+      await this.exec("ALTER TABLE voice_clips ADD COLUMN audio_expires_at INTEGER");
+    }
+    await this.exec(`
       CREATE TABLE IF NOT EXISTS contact_prefs (
         user_id TEXT NOT NULL,
         contact_id TEXT NOT NULL,
@@ -202,302 +265,226 @@ export class WalkieDb {
     `);
   }
 
-  close(): void {
+  async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
-    this.sqlite.close();
+    this.client.close();
   }
 
   get isClosed(): boolean {
     return this.closed;
   }
 
-  getUser(id: string): UserRow | undefined {
-    return this.sqlite.prepare("SELECT * FROM users WHERE id = ?").get(id) as UserRow | undefined;
+  async getUser(id: string): Promise<UserRow | undefined> {
+    return await this.get<UserRow>("SELECT * FROM users WHERE id = ?", [id]);
   }
 
-  getUserByPhone(phone: string): UserRow | undefined {
-    return this.sqlite.prepare("SELECT * FROM users WHERE phone_e164 = ?").get(phone) as UserRow | undefined;
+  async getUserByPhone(phone: string): Promise<UserRow | undefined> {
+    return await this.get<UserRow>("SELECT * FROM users WHERE phone_e164 = ?", [phone]);
   }
 
-  getUserByAppleSub(sub: string): UserRow | undefined {
-    return this.sqlite.prepare("SELECT * FROM users WHERE apple_sub = ?").get(sub) as UserRow | undefined;
+  async getUserByAppleSub(sub: string): Promise<UserRow | undefined> {
+    return await this.get<UserRow>("SELECT * FROM users WHERE apple_sub = ?", [sub]);
   }
 
-  getUserByGoogleSub(sub: string): UserRow | undefined {
-    return this.sqlite.prepare("SELECT * FROM users WHERE google_sub = ?").get(sub) as UserRow | undefined;
+  async getUserByGoogleSub(sub: string): Promise<UserRow | undefined> {
+    return await this.get<UserRow>("SELECT * FROM users WHERE google_sub = ?", [sub]);
   }
 
-  insertUser(user: UserRow): void {
-    this.sqlite
-      .prepare(
-        "INSERT INTO users (id, apple_sub, google_sub, phone_e164, display_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .run(user.id, user.apple_sub, user.google_sub ?? null, user.phone_e164, user.display_name, user.created_at);
+  async insertUser(user: UserRow): Promise<void> {
+    await this.run("INSERT INTO users (id, apple_sub, google_sub, phone_e164, display_name, created_at) VALUES (?, ?, ?, ?, ?, ?)", [user.id, user.apple_sub, user.google_sub ?? null, user.phone_e164, user.display_name, user.created_at]);
   }
 
-  updateUser(
+  async updateUser(
     id: string,
     patch: Partial<Pick<UserRow, "apple_sub" | "google_sub" | "phone_e164" | "display_name">>,
-  ): void {
-    const current = this.getUser(id);
+  ): Promise<void> {
+    const current = await this.getUser(id);
     if (!current) return;
-    this.sqlite
-      .prepare("UPDATE users SET apple_sub = ?, google_sub = ?, phone_e164 = ?, display_name = ? WHERE id = ?")
-      .run(
-        patch.apple_sub === undefined ? current.apple_sub : patch.apple_sub,
+    await this.run("UPDATE users SET apple_sub = ?, google_sub = ?, phone_e164 = ?, display_name = ? WHERE id = ?", [patch.apple_sub === undefined ? current.apple_sub : patch.apple_sub,
         patch.google_sub === undefined ? current.google_sub : patch.google_sub,
         patch.phone_e164 === undefined ? current.phone_e164 : patch.phone_e164,
         patch.display_name === undefined ? current.display_name : patch.display_name,
-        id,
-      );
+        id,]);
   }
 
-  listClipsForUser(userId: string): ClipRow[] {
-    return this.sqlite
-      .prepare("SELECT * FROM voice_clips WHERE from_user_id = ? OR to_user_id = ?")
-      .all(userId, userId) as ClipRow[];
+  async listClipsForUser(userId: string): Promise<ClipRow[]> {
+    return await this.all<ClipRow>("SELECT * FROM voice_clips WHERE from_user_id = ? OR to_user_id = ?", [userId, userId]);
   }
 
-  deleteUser(id: string): void {
-    const user = this.getUser(id);
-    this.sqlite.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
-    this.sqlite.prepare("DELETE FROM devices WHERE user_id = ?").run(id);
-    this.sqlite.prepare("DELETE FROM friendships WHERE user_a = ? OR user_b = ?").run(id, id);
-    this.sqlite.prepare("DELETE FROM invites WHERE from_user_id = ? OR to_user_id = ?").run(id, id);
+  async deleteUser(id: string): Promise<void> {
+    const user = await this.getUser(id);
+    await this.run("DELETE FROM sessions WHERE user_id = ?", [id]);
+    await this.run("DELETE FROM devices WHERE user_id = ?", [id]);
+    await this.run("DELETE FROM friendships WHERE user_a = ? OR user_b = ?", [id, id]);
+    await this.run("DELETE FROM invites WHERE from_user_id = ? OR to_user_id = ?", [id, id]);
     if (user?.phone_e164) {
-      this.sqlite.prepare("DELETE FROM invites WHERE to_phone_e164 = ?").run(user.phone_e164);
-      this.sqlite.prepare("DELETE FROM otp_codes WHERE phone_e164 = ?").run(user.phone_e164);
+      await this.run("DELETE FROM invites WHERE to_phone_e164 = ?", [user.phone_e164]);
+      await this.run("DELETE FROM otp_codes WHERE phone_e164 = ?", [user.phone_e164]);
     }
-    this.sqlite.prepare("DELETE FROM blocks WHERE user_id = ? OR blocked_user_id = ?").run(id, id);
-    this.sqlite.prepare("DELETE FROM contact_prefs WHERE user_id = ? OR contact_id = ?").run(id, id);
-    this.sqlite.prepare("DELETE FROM voice_clips WHERE from_user_id = ? OR to_user_id = ?").run(id, id);
-    this.sqlite.prepare("DELETE FROM users WHERE id = ?").run(id);
+    await this.run("DELETE FROM blocks WHERE user_id = ? OR blocked_user_id = ?", [id, id]);
+    await this.run("DELETE FROM contact_prefs WHERE user_id = ? OR contact_id = ?", [id, id]);
+    await this.run("DELETE FROM voice_clips WHERE from_user_id = ? OR to_user_id = ?", [id, id]);
+    await this.run("DELETE FROM users WHERE id = ?", [id]);
   }
 
-  insertSession(jti: string, userId: string, expiresAt: number): void {
-    this.sqlite
-      .prepare("INSERT INTO sessions (jti, user_id, expires_at) VALUES (?, ?, ?)")
-      .run(jti, userId, expiresAt);
+  async insertSession(jti: string, userId: string, expiresAt: number): Promise<void> {
+    await this.run("INSERT INTO sessions (jti, user_id, expires_at) VALUES (?, ?, ?)", [jti, userId, expiresAt]);
   }
 
-  getSession(jti: string): { jti: string; user_id: string; expires_at: number } | undefined {
-    return this.sqlite.prepare("SELECT * FROM sessions WHERE jti = ?").get(jti) as
-      | { jti: string; user_id: string; expires_at: number }
-      | undefined;
+  async getSession(jti: string): Promise<{ jti: string; user_id: string; expires_at: number } | undefined> {
+    return await this.get<{ jti: string; user_id: string; expires_at: number }>("SELECT * FROM sessions WHERE jti = ?", [jti]);
   }
 
-  deleteSession(jti: string): void {
-    this.sqlite.prepare("DELETE FROM sessions WHERE jti = ?").run(jti);
+  async deleteSession(jti: string): Promise<void> {
+    await this.run("DELETE FROM sessions WHERE jti = ?", [jti]);
   }
 
-  deleteSessionsForUser(userId: string): void {
-    this.sqlite.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+  async deleteSessionsForUser(userId: string): Promise<void> {
+    await this.run("DELETE FROM sessions WHERE user_id = ?", [userId]);
   }
 
-  countRecentOtpRequests(phone: string, since: number): number {
-    const row = this.sqlite
-      .prepare("SELECT COUNT(*) AS n FROM otp_requests WHERE phone_e164 = ? AND created_at >= ?")
-      .get(phone, since) as { n: number };
-    return Number(row.n);
+  async countRecentOtpRequests(phone: string, since: number): Promise<number> {
+    const row = await this.get<{ n: number }>("SELECT COUNT(*) AS n FROM otp_requests WHERE phone_e164 = ? AND created_at >= ?", [phone, since]);
+    return Number(row?.n ?? 0);
   }
 
-  insertOtpRequest(phone: string, createdAt: number): void {
-    this.sqlite.prepare("INSERT INTO otp_requests (phone_e164, created_at) VALUES (?, ?)").run(phone, createdAt);
+  async insertOtpRequest(phone: string, createdAt: number): Promise<void> {
+    await this.run("INSERT INTO otp_requests (phone_e164, created_at) VALUES (?, ?)", [phone, createdAt]);
   }
 
-  insertOtp(id: string, phone: string, codeHash: string, expiresAt: number, createdAt: number): void {
-    this.sqlite
-      .prepare(
-        "INSERT INTO otp_codes (id, phone_e164, code_hash, expires_at, attempts, consumed, created_at) VALUES (?, ?, ?, ?, 0, 0, ?)",
-      )
-      .run(id, phone, codeHash, expiresAt, createdAt);
+  async insertOtp(id: string, phone: string, codeHash: string, expiresAt: number, createdAt: number): Promise<void> {
+    await this.run("INSERT INTO otp_codes (id, phone_e164, code_hash, expires_at, attempts, consumed, created_at) VALUES (?, ?, ?, ?, 0, 0, ?)", [id, phone, codeHash, expiresAt, createdAt]);
   }
 
-  latestOpenOtp(phone: string):
-    | { id: string; phone_e164: string; code_hash: string; expires_at: number; attempts: number; consumed: number }
-    | undefined {
-    return this.sqlite
-      .prepare(
-        "SELECT * FROM otp_codes WHERE phone_e164 = ? AND consumed = 0 ORDER BY created_at DESC LIMIT 1",
-      )
-      .get(phone) as
-      | { id: string; phone_e164: string; code_hash: string; expires_at: number; attempts: number; consumed: number }
-      | undefined;
+  async latestOpenOtp(phone: string): Promise<{ id: string; phone_e164: string; code_hash: string; expires_at: number; attempts: number; consumed: number } | undefined> {
+    return await this.get<{ id: string; phone_e164: string; code_hash: string; expires_at: number; attempts: number; consumed: number }>("SELECT * FROM otp_codes WHERE phone_e164 = ? AND consumed = 0 ORDER BY created_at DESC LIMIT 1", [phone]);
   }
 
-  bumpOtpAttempts(id: string): void {
-    this.sqlite.prepare("UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?").run(id);
+  async bumpOtpAttempts(id: string): Promise<void> {
+    await this.run("UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?", [id]);
   }
 
-  consumeOtp(id: string): void {
-    this.sqlite.prepare("UPDATE otp_codes SET consumed = 1 WHERE id = ?").run(id);
+  async consumeOtp(id: string): Promise<void> {
+    await this.run("UPDATE otp_codes SET consumed = 1 WHERE id = ?", [id]);
   }
 
-  insertInvite(invite: InviteRow): void {
-    this.sqlite
-      .prepare(
-        "INSERT INTO invites (id, from_user_id, to_user_id, to_phone_e164, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .run(invite.id, invite.from_user_id, invite.to_user_id, invite.to_phone_e164, invite.status, invite.created_at);
+  async insertInvite(invite: InviteRow): Promise<void> {
+    await this.run("INSERT INTO invites (id, from_user_id, to_user_id, to_phone_e164, status, created_at) VALUES (?, ?, ?, ?, ?, ?)", [invite.id, invite.from_user_id, invite.to_user_id, invite.to_phone_e164, invite.status, invite.created_at]);
   }
 
-  getInvite(id: string): InviteRow | undefined {
-    return this.sqlite.prepare("SELECT * FROM invites WHERE id = ?").get(id) as InviteRow | undefined;
+  async getInvite(id: string): Promise<InviteRow | undefined> {
+    return await this.get<InviteRow>("SELECT * FROM invites WHERE id = ?", [id]);
   }
 
-  pendingInviteBetween(fromUserId: string, phone: string): InviteRow | undefined {
-    return this.sqlite
-      .prepare(
-        "SELECT * FROM invites WHERE from_user_id = ? AND to_phone_e164 = ? AND status = 'pending' LIMIT 1",
-      )
-      .get(fromUserId, phone) as InviteRow | undefined;
+  async pendingInviteBetween(fromUserId: string, phone: string): Promise<InviteRow | undefined> {
+    return await this.get<InviteRow>("SELECT * FROM invites WHERE from_user_id = ? AND to_phone_e164 = ? AND status = 'pending' LIMIT 1", [fromUserId, phone]);
   }
 
-  attachInvitesToUser(userId: string, phone: string): void {
-    this.sqlite
-      .prepare(
-        "UPDATE invites SET to_user_id = ? WHERE to_phone_e164 = ? AND to_user_id IS NULL AND status = 'pending'",
-      )
-      .run(userId, phone);
+  async attachInvitesToUser(userId: string, phone: string): Promise<void> {
+    await this.run("UPDATE invites SET to_user_id = ? WHERE to_phone_e164 = ? AND to_user_id IS NULL AND status = 'pending'", [userId, phone]);
   }
 
-  listIncomingInvites(userId: string, phone: string | null): InviteRow[] {
+  async listIncomingInvites(userId: string, phone: string | null): Promise<InviteRow[]> {
     if (phone) {
-      return this.sqlite
-        .prepare(
-          `SELECT * FROM invites
+      return await this.all<InviteRow>(`SELECT * FROM invites
            WHERE status = 'pending' AND (to_user_id = ? OR (to_user_id IS NULL AND to_phone_e164 = ?))
-           ORDER BY created_at DESC`,
-        )
-        .all(userId, phone) as InviteRow[];
+           ORDER BY created_at DESC`, [userId, phone]);
     }
-    return this.sqlite
-      .prepare("SELECT * FROM invites WHERE status = 'pending' AND to_user_id = ? ORDER BY created_at DESC")
-      .all(userId) as InviteRow[];
+    return await this.all<InviteRow>("SELECT * FROM invites WHERE status = 'pending' AND to_user_id = ? ORDER BY created_at DESC", [userId]);
   }
 
-  listOutgoingInvites(userId: string): InviteRow[] {
-    return this.sqlite
-      .prepare("SELECT * FROM invites WHERE status = 'pending' AND from_user_id = ? ORDER BY created_at DESC")
-      .all(userId) as InviteRow[];
+  async listOutgoingInvites(userId: string): Promise<InviteRow[]> {
+    return await this.all<InviteRow>("SELECT * FROM invites WHERE status = 'pending' AND from_user_id = ? ORDER BY created_at DESC", [userId]);
   }
 
-  setInviteStatus(id: string, status: InviteRow["status"], toUserId?: string): void {
+  async setInviteStatus(id: string, status: InviteRow["status"], toUserId?: string): Promise<void> {
     if (toUserId) {
-      this.sqlite.prepare("UPDATE invites SET status = ?, to_user_id = ? WHERE id = ?").run(status, toUserId, id);
+      await this.run("UPDATE invites SET status = ?, to_user_id = ? WHERE id = ?", [status, toUserId, id]);
     } else {
-      this.sqlite.prepare("UPDATE invites SET status = ? WHERE id = ?").run(status, id);
+      await this.run("UPDATE invites SET status = ? WHERE id = ?", [status, id]);
     }
   }
 
-  declinePendingBetween(userId: string, otherId: string): void {
-    this.sqlite
-      .prepare(
-        `UPDATE invites SET status = 'declined'
+  async declinePendingBetween(userId: string, otherId: string): Promise<void> {
+    await this.run(`UPDATE invites SET status = 'declined'
          WHERE status = 'pending' AND (
            (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)
-         )`,
-      )
-      .run(userId, otherId, otherId, userId);
+         )`, [userId, otherId, otherId, userId]);
   }
 
-  areFriends(a: string, b: string): boolean {
+  async areFriends(a: string, b: string): Promise<boolean> {
     const [userA, userB] = orderedPair(a, b);
-    const row = this.sqlite
-      .prepare("SELECT 1 AS ok FROM friendships WHERE user_a = ? AND user_b = ?")
-      .get(userA, userB) as { ok: number } | undefined;
+    const row = await this.get<{ ok: number }>("SELECT 1 AS ok FROM friendships WHERE user_a = ? AND user_b = ?", [userA, userB]);
     return Boolean(row);
   }
 
-  addFriendship(a: string, b: string, createdAt: number): void {
+  async addFriendship(a: string, b: string, createdAt: number): Promise<void> {
     const [userA, userB] = orderedPair(a, b);
-    this.sqlite
-      .prepare("INSERT OR IGNORE INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?)")
-      .run(userA, userB, createdAt);
+    await this.run("INSERT OR IGNORE INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?)", [userA, userB, createdAt]);
   }
 
-  removeFriendship(a: string, b: string): void {
+  async removeFriendship(a: string, b: string): Promise<void> {
     const [userA, userB] = orderedPair(a, b);
-    this.sqlite.prepare("DELETE FROM friendships WHERE user_a = ? AND user_b = ?").run(userA, userB);
+    await this.run("DELETE FROM friendships WHERE user_a = ? AND user_b = ?", [userA, userB]);
   }
 
-  listFriendIds(userId: string): string[] {
+  async listFriendIds(userId: string): Promise<string[]> {
     if (this.closed) return [];
-    const rows = this.sqlite
-      .prepare("SELECT user_a, user_b FROM friendships WHERE user_a = ? OR user_b = ?")
-      .all(userId, userId) as { user_a: string; user_b: string }[];
+    const rows = await this.all<{ user_a: string; user_b: string }>("SELECT user_a, user_b FROM friendships WHERE user_a = ? OR user_b = ?", [userId, userId]);
     return rows.map((row) => (row.user_a === userId ? row.user_b : row.user_a));
   }
 
-  isBlocked(userId: string, otherId: string | null, phone: string | null): boolean {
+  async isBlocked(userId: string, otherId: string | null, phone: string | null): Promise<boolean> {
     if (otherId) {
-      const row = this.sqlite
-        .prepare("SELECT 1 AS ok FROM blocks WHERE user_id = ? AND blocked_user_id = ?")
-        .get(userId, otherId) as { ok: number } | undefined;
+      const row = await this.get<{ ok: number }>("SELECT 1 AS ok FROM blocks WHERE user_id = ? AND blocked_user_id = ?", [userId, otherId]);
       if (row) return true;
     }
     if (phone) {
-      const row = this.sqlite
-        .prepare("SELECT 1 AS ok FROM blocks WHERE user_id = ? AND blocked_phone_e164 = ?")
-        .get(userId, phone) as { ok: number } | undefined;
+      const row = await this.get<{ ok: number }>("SELECT 1 AS ok FROM blocks WHERE user_id = ? AND blocked_phone_e164 = ?", [userId, phone]);
       if (row) return true;
     }
     return false;
   }
 
-  eitherBlocked(a: UserRow, b: UserRow): boolean {
+  async eitherBlocked(a: UserRow, b: UserRow): Promise<boolean> {
     return (
-      this.isBlocked(a.id, b.id, b.phone_e164) ||
-      this.isBlocked(b.id, a.id, a.phone_e164)
+      await this.isBlocked(a.id, b.id, b.phone_e164) ||
+      await this.isBlocked(b.id, a.id, a.phone_e164)
     );
   }
 
-  addBlock(userId: string, blockedUserId: string | null, phone: string, createdAt: number): void {
-    this.sqlite
-      .prepare(
-        "INSERT OR REPLACE INTO blocks (user_id, blocked_user_id, blocked_phone_e164, created_at) VALUES (?, ?, ?, ?)",
-      )
-      .run(userId, blockedUserId, phone, createdAt);
+  async addBlock(userId: string, blockedUserId: string | null, phone: string, createdAt: number): Promise<void> {
+    await this.run("INSERT OR REPLACE INTO blocks (user_id, blocked_user_id, blocked_phone_e164, created_at) VALUES (?, ?, ?, ?)", [userId, blockedUserId, phone, createdAt]);
   }
 
-  removeBlock(userId: string, blockedUserId: string): void {
-    this.sqlite.prepare("DELETE FROM blocks WHERE user_id = ? AND blocked_user_id = ?").run(userId, blockedUserId);
+  async removeBlock(userId: string, blockedUserId: string): Promise<void> {
+    await this.run("DELETE FROM blocks WHERE user_id = ? AND blocked_user_id = ?", [userId, blockedUserId]);
   }
 
-  listBlocks(userId: string): { blocked_user_id: string | null; blocked_phone_e164: string; created_at: number }[] {
-    return this.sqlite
-      .prepare("SELECT blocked_user_id, blocked_phone_e164, created_at FROM blocks WHERE user_id = ? ORDER BY created_at DESC")
-      .all(userId) as { blocked_user_id: string | null; blocked_phone_e164: string; created_at: number }[];
+  async listBlocks(userId: string): Promise<{ blocked_user_id: string | null; blocked_phone_e164: string; created_at: number }[]> {
+    return await this.all<{ blocked_user_id: string | null; blocked_phone_e164: string; created_at: number }>("SELECT blocked_user_id, blocked_phone_e164, created_at FROM blocks WHERE user_id = ? ORDER BY created_at DESC", [userId]);
   }
 
-  upsertDevice(userId: string, token: string, updatedAt: number, platform: DevicePlatform = "watchos"): void {
-    this.sqlite
-      .prepare(
-        `INSERT INTO devices (user_id, apns_token, platform, updated_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT(user_id, apns_token) DO UPDATE SET platform = excluded.platform, updated_at = excluded.updated_at`,
-      )
-      .run(userId, token, platform, updatedAt);
+  async upsertDevice(userId: string, token: string, updatedAt: number, platform: DevicePlatform = "watchos"): Promise<void> {
+    await this.run(`INSERT INTO devices (user_id, apns_token, platform, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id, apns_token) DO UPDATE SET platform = excluded.platform, updated_at = excluded.updated_at`, [userId, token, platform, updatedAt]);
   }
 
-  listDeviceTokens(userId: string): string[] {
-    return this.listDevices(userId).map((row) => row.apns_token);
+  async listDeviceTokens(userId: string): Promise<string[]> {
+    return (await this.listDevices(userId)).map((row) => row.apns_token);
   }
 
-  listDevices(userId: string): DeviceRow[] {
-    return this.sqlite
-      .prepare("SELECT user_id, apns_token, platform, updated_at FROM devices WHERE user_id = ?")
-      .all(userId) as DeviceRow[];
+  async listDevices(userId: string): Promise<DeviceRow[]> {
+    return await this.all<DeviceRow>("SELECT user_id, apns_token, platform, updated_at FROM devices WHERE user_id = ?", [userId]);
   }
 
-  insertClip(clip: ClipRow): void {
-    this.sqlite
-      .prepare(
-        `INSERT INTO voice_clips
-         (id, from_user_id, to_user_id, mime, duration_ms, path, created_at, expires_at, played_at, delivered_at, client_nonce)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+  async insertClip(clip: ClipRow, audio?: Uint8Array | null): Promise<void> {
+    await this.run(
+      `INSERT INTO voice_clips
+       (id, from_user_id, to_user_id, mime, duration_ms, path, created_at, expires_at, played_at, delivered_at, client_nonce, audio, audio_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         clip.id,
         clip.from_user_id,
         clip.to_user_id,
@@ -509,119 +496,156 @@ export class WalkieDb {
         clip.played_at,
         clip.delivered_at ?? null,
         clip.client_nonce ?? null,
-      );
+        audio ? audio : null,
+        clip.audio_expires_at ?? clip.expires_at,
+      ],
+    );
   }
 
-  getClipByNonce(fromUserId: string, nonce: string): ClipRow | undefined {
+  /** Audio bytes stored in the database, or null if they were dropped or never stored. */
+  async getClipAudio(id: string): Promise<Uint8Array | null> {
+    await this.ready;
+    const result = await this.client.execute({ sql: "SELECT audio FROM voice_clips WHERE id = ?", args: [id] });
+    const value = result.rows[0]?.audio as unknown;
+    if (value == null) return null;
+    if (value instanceof ArrayBuffer) return new Uint8Array(value);
+    if (value instanceof Uint8Array) return value;
+    if (ArrayBuffer.isView(value)) {
+      const view = value as ArrayBufferView;
+      return new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    }
+    return null;
+  }
+
+  async getClipByNonce(fromUserId: string, nonce: string): Promise<ClipRow | undefined> {
     if (!nonce) return undefined;
-    return this.sqlite
-      .prepare("SELECT * FROM voice_clips WHERE from_user_id = ? AND client_nonce = ? LIMIT 1")
-      .get(fromUserId, nonce) as ClipRow | undefined;
+    return await this.get<ClipRow>("SELECT * FROM voice_clips WHERE from_user_id = ? AND client_nonce = ? LIMIT 1", [fromUserId, nonce]);
   }
 
-  getClip(id: string): ClipRow | undefined {
-    return this.sqlite.prepare("SELECT * FROM voice_clips WHERE id = ?").get(id) as ClipRow | undefined;
+  async getClip(id: string): Promise<ClipRow | undefined> {
+    return await this.get<ClipRow>("SELECT * FROM voice_clips WHERE id = ?", [id]);
   }
 
-  listInbox(userId: string, now: number): ClipRow[] {
-    return this.sqlite
-      .prepare(
-        "SELECT * FROM voice_clips WHERE to_user_id = ? AND expires_at > ? AND played_at IS NULL ORDER BY created_at DESC",
-      )
-      .all(userId, now) as ClipRow[];
+  async listInbox(userId: string, now: number): Promise<ClipRow[]> {
+    return await this.all<ClipRow>("SELECT * FROM voice_clips WHERE to_user_id = ? AND expires_at > ? AND played_at IS NULL ORDER BY created_at DESC", [userId, now]);
   }
 
-  listHistory(userId: string, otherId: string, now: number): ClipRow[] {
-    return this.sqlite
-      .prepare(
-        `SELECT * FROM voice_clips
-         WHERE expires_at > ? AND (
-           (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)
-         )
-         ORDER BY created_at DESC
-         LIMIT 80`,
-      )
-      .all(now, userId, otherId, otherId, userId) as ClipRow[];
+  async listHistory(userId: string, otherId: string, _now: number, limit = 200): Promise<ClipRow[]> {
+    return await this.all<ClipRow>(
+      `SELECT id, from_user_id, to_user_id, mime, duration_ms, path, created_at, expires_at, played_at, delivered_at, client_nonce,
+              COALESCE(audio_expires_at, expires_at) AS audio_expires_at,
+              CASE WHEN audio IS NOT NULL THEN 1 ELSE 0 END AS has_audio
+       FROM voice_clips
+       WHERE (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)
+       ORDER BY created_at DESC
+       LIMIT ?`,
+      [userId, otherId, otherId, userId, limit],
+    );
   }
 
-  markClipPlayed(id: string, playedAt: number): void {
-    this.sqlite
-      .prepare("UPDATE voice_clips SET played_at = ?, delivered_at = COALESCE(delivered_at, ?) WHERE id = ?")
-      .run(playedAt, playedAt, id);
+  async markClipPlayed(id: string, playedAt: number): Promise<void> {
+    await this.run("UPDATE voice_clips SET played_at = ?, delivered_at = COALESCE(delivered_at, ?) WHERE id = ?", [playedAt, playedAt, id]);
   }
 
-  markClipDelivered(id: string, deliveredAt: number): void {
-    this.sqlite
-      .prepare("UPDATE voice_clips SET delivered_at = COALESCE(delivered_at, ?) WHERE id = ?")
-      .run(deliveredAt, id);
+  async markClipDelivered(id: string, deliveredAt: number): Promise<void> {
+    await this.run("UPDATE voice_clips SET delivered_at = COALESCE(delivered_at, ?) WHERE id = ?", [deliveredAt, id]);
   }
 
-  markInboxDelivered(userId: string, deliveredAt: number): void {
-    this.sqlite
-      .prepare("UPDATE voice_clips SET delivered_at = COALESCE(delivered_at, ?) WHERE to_user_id = ? AND delivered_at IS NULL")
-      .run(deliveredAt, userId);
+  async markInboxDelivered(userId: string, deliveredAt: number): Promise<void> {
+    await this.run("UPDATE voice_clips SET delivered_at = COALESCE(delivered_at, ?) WHERE to_user_id = ? AND delivered_at IS NULL", [deliveredAt, userId]);
   }
 
-  unreadCounts(userId: string, now: number): { from_user_id: string; n: number }[] {
-    return this.sqlite
-      .prepare(
-        `SELECT from_user_id, COUNT(*) AS n FROM voice_clips
+  async unreadCounts(userId: string, now: number): Promise<{ from_user_id: string; n: number }[]> {
+    return await this.all<{ from_user_id: string; n: number }>(`SELECT from_user_id, COUNT(*) AS n FROM voice_clips
          WHERE to_user_id = ? AND expires_at > ? AND played_at IS NULL
-         GROUP BY from_user_id`,
-      )
-      .all(userId, now) as { from_user_id: string; n: number }[];
+         GROUP BY from_user_id`, [userId, now]);
   }
 
-  getContactPref(userId: string, contactId: string): ContactPrefRow | undefined {
-    return this.sqlite
-      .prepare("SELECT user_id, contact_id, nickname, muted, favorite FROM contact_prefs WHERE user_id = ? AND contact_id = ?")
-      .get(userId, contactId) as ContactPrefRow | undefined;
+  async getContactPref(userId: string, contactId: string): Promise<ContactPrefRow | undefined> {
+    return await this.get<ContactPrefRow>("SELECT user_id, contact_id, nickname, muted, favorite FROM contact_prefs WHERE user_id = ? AND contact_id = ?", [userId, contactId]);
   }
 
-  listContactPrefs(userId: string): ContactPrefRow[] {
-    return this.sqlite
-      .prepare("SELECT user_id, contact_id, nickname, muted, favorite FROM contact_prefs WHERE user_id = ?")
-      .all(userId) as ContactPrefRow[];
+  async listContactPrefs(userId: string): Promise<ContactPrefRow[]> {
+    return await this.all<ContactPrefRow>("SELECT user_id, contact_id, nickname, muted, favorite FROM contact_prefs WHERE user_id = ?", [userId]);
   }
 
-  upsertContactPref(
+  async upsertContactPref(
     userId: string,
     contactId: string,
     patch: { nickname?: string | null; muted?: boolean; favorite?: boolean },
-  ): ContactPrefRow {
-    const current = this.getContactPref(userId, contactId);
+  ): Promise<ContactPrefRow> {
+    const current = await this.getContactPref(userId, contactId);
     const nickname = patch.nickname === undefined ? (current?.nickname ?? null) : patch.nickname;
     const muted = patch.muted === undefined ? Boolean(current?.muted) : patch.muted;
     const favorite = patch.favorite === undefined ? Boolean(current?.favorite) : patch.favorite;
     if (favorite) {
-      this.sqlite.prepare("UPDATE contact_prefs SET favorite = 0 WHERE user_id = ?").run(userId);
+      await this.run("UPDATE contact_prefs SET favorite = 0 WHERE user_id = ?", [userId]);
     }
-    this.sqlite
-      .prepare(
-        `INSERT INTO contact_prefs (user_id, contact_id, nickname, muted, favorite)
+    await this.run(`INSERT INTO contact_prefs (user_id, contact_id, nickname, muted, favorite)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(user_id, contact_id) DO UPDATE SET
            nickname = excluded.nickname,
            muted = excluded.muted,
-           favorite = excluded.favorite`,
-      )
-      .run(userId, contactId, nickname, muted ? 1 : 0, favorite ? 1 : 0);
-    return this.getContactPref(userId, contactId)!;
+           favorite = excluded.favorite`, [userId, contactId, nickname, muted ? 1 : 0, favorite ? 1 : 0]);
+    return (await this.getContactPref(userId, contactId))!;
   }
 
-  isMuted(userId: string, contactId: string): boolean {
-    return Boolean(this.getContactPref(userId, contactId)?.muted);
+  async isMuted(userId: string, contactId: string): Promise<boolean> {
+    return Boolean((await this.getContactPref(userId, contactId))?.muted);
   }
 
-  expiredClips(now: number): ClipRow[] {
-    return this.sqlite.prepare("SELECT * FROM voice_clips WHERE expires_at <= ?").all(now) as ClipRow[];
+  /** Drop audio bytes (not the message rows) once the audio retention window has passed. */
+  async dropExpiredAudio(now: number): Promise<void> {
+    await this.run(
+      "UPDATE voice_clips SET audio = NULL WHERE audio IS NOT NULL AND COALESCE(audio_expires_at, expires_at) <= ?",
+      [now],
+    );
   }
 
-  deleteClip(id: string): void {
-    this.sqlite.prepare("DELETE FROM voice_clips WHERE id = ?").run(id);
+  /** Keep audio only for the newest `keep` messages in each conversation. */
+  async dropAudioBeyondCap(keep: number): Promise<void> {
+    if (keep <= 0) return;
+    const pairs = await this.all<{ a: string; b: string }>(
+      "SELECT MIN(from_user_id, to_user_id) AS a, MAX(from_user_id, to_user_id) AS b FROM voice_clips WHERE audio IS NOT NULL GROUP BY a, b",
+      [],
+    );
+    for (const pair of pairs) {
+      await this.run(
+        `UPDATE voice_clips SET audio = NULL
+         WHERE audio IS NOT NULL
+           AND MIN(from_user_id, to_user_id) = ? AND MAX(from_user_id, to_user_id) = ?
+           AND id NOT IN (
+             SELECT id FROM voice_clips
+             WHERE MIN(from_user_id, to_user_id) = ? AND MAX(from_user_id, to_user_id) = ?
+             ORDER BY created_at DESC LIMIT ?
+           )`,
+        [pair.a, pair.b, pair.a, pair.b, keep],
+      );
+    }
+  }
+
+  async deleteClip(id: string): Promise<void> {
+    await this.run("DELETE FROM voice_clips WHERE id = ?", [id]);
   }
 }
 
 export function orderedPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
+}
+
+function splitStatements(sql: string): string[] {
+  return sql
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !part.toUpperCase().startsWith("PRAGMA"));
+}
+
+/** Convert libsql rows to plain objects, turning 64-bit integers into JS numbers. */
+function normalizeRow(row: Row): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(row)) {
+    const value = (row as Record<string, unknown>)[key];
+    out[key] = typeof value === "bigint" ? Number(value) : value;
+  }
+  return out;
 }

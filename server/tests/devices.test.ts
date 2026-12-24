@@ -35,7 +35,7 @@ describe("multi-platform device tokens", () => {
       expect(await response.json()).toEqual({ ok: true, platform });
     }
 
-    const devices = current.db.listDevices(session.user.id);
+    const devices = await current.db.listDevices(session.user.id);
     expect(devices.map((device) => device.platform).sort()).toEqual(["android", "ios", "ipados", "watchos"]);
     expect(devices.find((device) => device.platform === "android")?.apns_token).toBe(ANDROID_TOKEN);
   });
@@ -49,7 +49,7 @@ describe("multi-platform device tokens", () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, platform: "watchos" });
-    expect(current.db.listDevices(session.user.id)).toEqual([
+    expect(await current.db.listDevices(session.user.id)).toEqual([
       expect.objectContaining({ apns_token: WATCH_TOKEN, platform: "watchos" }),
     ]);
   });

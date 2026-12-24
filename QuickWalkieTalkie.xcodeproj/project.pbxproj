@@ -25,6 +25,7 @@
 		5C5ADCE81C1DAEA0B1A25846 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61619C665153010FB2AA2D97 /* AppleSignIn.swift */; };
 		BC8A14A6B0569D47FEE1C713 /* AudioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E28DE7CC0EFEA9747288CD /* AudioService.swift */; };
 		7DB42F6450006E31F2F773A4 /* ContactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 162D0AB986C29FC654BE45BD /* ContactsService.swift */; };
+		FB22C5338BA4185AB818AA3F /* FirebasePhoneAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB610EA27D7764AF3FD6636D /* FirebasePhoneAuth.swift */; };
 		0A6B72BEE824D5CEB52944E5 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */; };
 		C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3E08D736F5C25A47D9382F /* Haptics.swift */; };
 		6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */; };
@@ -61,6 +62,8 @@
 		322E749DB0ED5B386438861F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EA26B2877B94D2355B27CF2D /* PrivacyInfo.xcprivacy */; };
 		7382E11A926CE8D6EB504434 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3D76E6EFFFEA7E794D1245C2 /* Assets.xcassets */; };
 		3F224A52C7666804B6733E10 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 172FDD4338BA0C473AB4DCDF /* PrivacyInfo.xcprivacy */; };
+		439EC2335EF6BCDFEFEA4404 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = FDDDABD95BD668475BCFACEE /* FirebaseAuth */; };
+		AC945B3A3BEBEB246112E4FE /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 695BBC13D61196E249AFB1BA /* FirebaseCore */; };
 		7395CD3B076723358C708BE0 /* QuickWalkieTalkie Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = ABB217AE039EB9EFED5B9F29 /* QuickWalkieTalkie Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -97,6 +100,7 @@
 		61619C665153010FB2AA2D97 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
 		31E28DE7CC0EFEA9747288CD /* AudioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioService.swift; sourceTree = "<group>"; };
 		162D0AB986C29FC654BE45BD /* ContactsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsService.swift; sourceTree = "<group>"; };
+		CB610EA27D7764AF3FD6636D /* FirebasePhoneAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebasePhoneAuth.swift; sourceTree = "<group>"; };
 		45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 		EC3E08D736F5C25A47D9382F /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
@@ -142,6 +146,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				439EC2335EF6BCDFEFEA4404 /* FirebaseAuth in Frameworks */,
+				AC945B3A3BEBEB246112E4FE /* FirebaseCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -262,6 +268,7 @@
 				61619C665153010FB2AA2D97 /* AppleSignIn.swift */,
 				31E28DE7CC0EFEA9747288CD /* AudioService.swift */,
 				162D0AB986C29FC654BE45BD /* ContactsService.swift */,
+				CB610EA27D7764AF3FD6636D /* FirebasePhoneAuth.swift */,
 				45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */,
 				EC3E08D736F5C25A47D9382F /* Haptics.swift */,
 				5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */,
@@ -289,6 +296,10 @@
 				4D6FC66A63FC28E93730BC03 /* PBXTargetDependency */,
 			);
 			name = QuickWalkieTalkie;
+			packageProductDependencies = (
+				FDDDABD95BD668475BCFACEE /* FirebaseAuth */,
+				695BBC13D61196E249AFB1BA /* FirebaseCore */,
+			);
 			productName = QuickWalkieTalkie;
 			productReference = 57157261AC48F9302A3B476E /* QuickWalkieTalkie.app */;
 			productType = "com.apple.product-type.application";
@@ -337,6 +348,9 @@
 				Base,
 			);
 			mainGroup = ADCF10F76EBF2A74473E9DC4;
+			packageReferences = (
+				FF8BCBE0436DB5C2665B6A1A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			productRefGroup = 00C45FD35CB0F9C5F764F070 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -346,6 +360,30 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		FF8BCBE0436DB5C2665B6A1A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		FDDDABD95BD668475BCFACEE /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FF8BCBE0436DB5C2665B6A1A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		695BBC13D61196E249AFB1BA /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FF8BCBE0436DB5C2665B6A1A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin PBXResourcesBuildPhase section */
 		37EA9A4F4CCEEEDEE65ACFC3 /* Resources */ = {
@@ -391,6 +429,7 @@
 				5C5ADCE81C1DAEA0B1A25846 /* AppleSignIn.swift in Sources */,
 				BC8A14A6B0569D47FEE1C713 /* AudioService.swift in Sources */,
 				7DB42F6450006E31F2F773A4 /* ContactsService.swift in Sources */,
+				FB22C5338BA4185AB818AA3F /* FirebasePhoneAuth.swift in Sources */,
 				0A6B72BEE824D5CEB52944E5 /* GoogleSignIn.swift in Sources */,
 				C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */,
 				6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */,

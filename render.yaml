@@ -60,3 +60,19 @@ services:
         sync: false
       - key: REVIEW_OTP
         sync: false
+      # Persistent database (Turso, free plan, no card). Without these the server falls back to
+      # SQLite at WALKIE_DB_PATH, which is wiped on every restart or free-tier spin-down.
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      # Audio retention: keep audio 30 days by default, and only the newest 500 clips per conversation.
+      # Message history (metadata) is always kept with the account.
+      - key: CLIP_TTL_MS
+        value: "2592000000"
+      - key: CONVERSATION_AUDIO_CAP
+        value: "500"
+      # Firebase project id; enables verifying Firebase phone sign-in ID tokens at /auth/firebase.
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+

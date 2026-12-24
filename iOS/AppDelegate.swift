@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        // Firebase phone verification uses a silent push to confirm this is a real device.
+        FirebasePhoneAuth.setAPNSToken(deviceToken)
         Task { @MainActor in
             await AppDelegate.model?.registerPushToken(token)
         }
@@ -27,6 +29,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
+        if FirebasePhoneAuth.handleNotification(userInfo) {
+            return .noData
+        }
         let clipId = userInfo["clipId"] as? String
         let fromUserId = userInfo["fromUserId"] as? String ?? ""
         await MainActor.run {

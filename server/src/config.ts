@@ -26,6 +26,12 @@ export type AppConfig = {
   googleTestSecret: string;
   devOtp: boolean;
   clipTtlMs: number;
+  conversationAudioCap: number;
+  databaseUrl: string;
+  databaseAuthToken: string;
+  firebaseProjectId: string;
+  firebaseAuthMode: "firebase" | "test";
+  firebaseTestSecret: string;
   twilioAccountSid: string;
   twilioAuthToken: string;
   twilioFromNumber: string;
@@ -84,7 +90,10 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     googleAuthMode: overrides.googleAuthMode ?? (env("GOOGLE_AUTH_MODE", "google") === "test" ? "test" : "google"),
     googleTestSecret: overrides.googleTestSecret ?? env("GOOGLE_TEST_SECRET", "quickwalkietalkie-google-test-secret"),
     devOtp: overrides.devOtp ?? (env("DEV_OTP") === "1" || (!smsConfigured && nodeEnv !== "production")),
-    clipTtlMs: overrides.clipTtlMs ?? Number(env("CLIP_TTL_MS", String(24 * 60 * 60 * 1000))),
+    clipTtlMs: overrides.clipTtlMs ?? Number(env("CLIP_TTL_MS", String(30 * 24 * 60 * 60 * 1000))),
+    conversationAudioCap: overrides.conversationAudioCap ?? Number(env("CONVERSATION_AUDIO_CAP", "500")),
+    databaseUrl: overrides.databaseUrl ?? (env("TURSO_DATABASE_URL") || env("LIBSQL_URL") || (env("DATABASE_URL").startsWith("libsql://") || env("DATABASE_URL").startsWith("https://") ? env("DATABASE_URL") : "")),
+    databaseAuthToken: overrides.databaseAuthToken ?? (env("TURSO_AUTH_TOKEN") || env("LIBSQL_AUTH_TOKEN")),
     twilioAccountSid,
     twilioAuthToken,
     twilioFromNumber,
@@ -95,6 +104,9 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     apnsKeyP8: overrides.apnsKeyP8 ?? env("APNS_KEY_P8"),
     apnsProduction: overrides.apnsProduction ?? env("APNS_PRODUCTION") === "1",
     fcmServiceAccountJson: overrides.fcmServiceAccountJson ?? env("FCM_SERVICE_ACCOUNT_JSON"),
+    firebaseProjectId: overrides.firebaseProjectId ?? env("FIREBASE_PROJECT_ID"),
+    firebaseAuthMode: overrides.firebaseAuthMode ?? (env("FIREBASE_AUTH_MODE", "firebase") === "test" ? "test" : "firebase"),
+    firebaseTestSecret: overrides.firebaseTestSecret ?? env("FIREBASE_TEST_SECRET", "quickwalkietalkie-firebase-test-secret"),
     reviewPhone: overrides.reviewPhone ?? env("REVIEW_PHONE"),
     reviewOtp: overrides.reviewOtp ?? env("REVIEW_OTP"),
   };

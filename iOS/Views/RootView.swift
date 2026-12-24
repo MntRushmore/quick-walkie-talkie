@@ -59,6 +59,8 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in
+            // reCAPTCHA fallback for Firebase phone verification returns through the app's URL scheme.
+            if FirebasePhoneAuth.handleOpenURL(url) { return }
             if url.host == "talk", let id = url.pathComponents.dropFirst().first {
                 model.selectContact(id)
             }

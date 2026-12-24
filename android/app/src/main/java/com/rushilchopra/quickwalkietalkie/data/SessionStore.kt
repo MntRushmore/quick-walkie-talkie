@@ -11,6 +11,13 @@ class SessionStore(context: Context) {
             prefs.edit().putString("token", value).apply()
         }
 
+    /** Last known signed-in profile (JSON), so the app stays signed in while the server is unreachable. */
+    var cachedUser: String?
+        get() = prefs.getString("user", null)
+        set(value) {
+            prefs.edit().putString("user", value).apply()
+        }
+
     var pendingPushToken: String?
         get() = prefs.getString("push", null)
         set(value) {
@@ -40,6 +47,6 @@ class SessionStore(context: Context) {
         set(value) { prefs.edit().putString("favorite", value).apply() }
 
     fun clear() {
-        prefs.edit().remove("token").apply()
+        prefs.edit().remove("token").remove("user").apply()
     }
 }

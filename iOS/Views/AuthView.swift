@@ -9,6 +9,7 @@ struct AuthView: View {
     @State private var normalized = ""
     @State private var hintedCode: String?
     @State private var busy = false
+    @State private var firebaseVerificationID: String?
 
     var body: some View {
         GeometryReader { geo in
@@ -110,6 +111,7 @@ struct AuthView: View {
             Button("Use a different number") {
                 awaitingCode = false
                 code = ""
+                firebaseVerificationID = nil
             }
             .foregroundStyle(Theme.muted)
         }
@@ -124,9 +126,17 @@ struct AuthView: View {
         defer { busy = false }
         do {
             await model.api.wake()
-            let response = try await model.api.requestOTP(phone: e164)
-            normalized = response.phone
-            hintedCode = response.devCode
+            normalized = e164
+            if FirebasePhoneAuth.isAvailable && !PhoneNumber.isReviewNumber(e164) {
+                firebaseVerificationID = try await FirebasePhoneAuth.sendCode(to: e164)
+                hintedCode = nil
+            } else {
+                firebaseVerificationID = nil
+                await model.api.wake()
+                let response = try await model.api.requestOTP(phone: e164)
+                normalized = response.phone
+                hintedCode = response.devCode
+            }
             awaitingCode = true
             Haptics.click()
         } catch {
@@ -142,7 +152,14 @@ struct AuthView: View {
         busy = true
         defer { busy = false }
         do {
-            let response = try await model.api.verifyOTP(phone: normalized, code: code.filter(\.isNumber))
+            let digits = code.filter(\.isNumber)
+            let response: AuthResponse
+            if let verificationID = firebaseVerificationID {
+                let idToken = try await FirebasePhoneAuth.confirmCode(verificationID: verificationID, code: digits)
+                response = try await model.api.signInFirebase(idToken: idToken)
+            } else {
+                response = try await model.api.verifyOTP(phone: normalized, code: digits)
+            }
             await model.completeSignIn(response)
         } catch {
             model.errorMessage = error.localizedDescription

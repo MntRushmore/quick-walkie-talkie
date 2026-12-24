@@ -14,7 +14,7 @@ export async function issueSession(config: AppConfig, db: WalkieDb, userId: stri
   const jti = newId();
   const now = Math.floor(Date.now() / 1000);
   const expiresAt = now + SESSION_TTL_SEC;
-  db.insertSession(jti, userId, expiresAt * 1000);
+  await db.insertSession(jti, userId, expiresAt * 1000);
   const secret = new TextEncoder().encode(config.jwtSecret);
   return new SignJWT({ sub: userId })
     .setProtectedHeader({ alg: "HS256" })
@@ -30,13 +30,13 @@ export async function verifySession(config: AppConfig, db: WalkieDb, token: stri
     const secret = new TextEncoder().encode(config.jwtSecret);
     const { payload } = await jwtVerify(token, secret, { issuer: "quickwalkietalkie", algorithms: ["HS256"] });
     if (!payload.sub || !payload.jti) return null;
-    const session = db.getSession(payload.jti);
+    const session = await db.getSession(payload.jti);
     if (!session || session.user_id !== payload.sub) return null;
     if (session.expires_at <= Date.now()) {
-      db.deleteSession(payload.jti);
+      await db.deleteSession(payload.jti);
       return null;
     }
-    if (!db.getUser(payload.sub)) return null;
+    if (!await db.getUser(payload.sub)) return null;
     return { userId: payload.sub, jti: payload.jti };
   } catch {
     return null;
