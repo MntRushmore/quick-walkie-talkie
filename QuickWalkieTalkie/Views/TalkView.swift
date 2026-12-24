@@ -7,8 +7,8 @@ struct TalkView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let compact = geo.size.height < 170
-            let buttonSize = max(56, min(compact ? 72 : 92, geo.size.width * 0.5, geo.size.height - (compact ? 78 : 92)))
+            let compact = geo.size.height < 190
+            let buttonSize = max(48, min(compact ? 62 : 92, geo.size.width * 0.42, geo.size.height - (compact ? 104 : 120)))
             ScrollView {
                 VStack(spacing: compact ? 4 : 6) {
                     Text(contact.displayName)
@@ -32,6 +32,7 @@ struct TalkView: View {
                             Label("History", systemImage: "clock.arrow.circlepath")
                                 .font(.caption2)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.6)
                         }
                         .tint(Theme.accent)
                         Button {

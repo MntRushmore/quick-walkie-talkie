@@ -7,21 +7,25 @@ struct AuthView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 6) {
-                    ZStack {
-                        Circle()
-                            .fill(Theme.accent.opacity(0.14))
-                            .frame(width: 32, height: 32)
-                        Image(systemName: "mic.fill")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(Theme.accent)
+            GeometryReader { geo in
+              let compact = geo.size.height < 170
+              ScrollView {
+                VStack(spacing: compact ? 4 : 6) {
+                    if !compact {
+                        ZStack {
+                            Circle()
+                                .fill(Theme.accent.opacity(0.14))
+                                .frame(width: 32, height: 32)
+                            Image(systemName: "mic.fill")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Theme.accent)
+                        }
                     }
                     Text("Quick Walkie Talkie")
                         .font(.headline)
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.7)
-                        .lineLimit(2)
+                        .lineLimit(compact ? 1 : 2)
                     Text("Hold to talk on Apple Watch")
                         .font(.caption2)
                         .foregroundStyle(Theme.muted)
@@ -33,7 +37,7 @@ struct AuthView: View {
                         Task { await handleApple(result) }
                     }
                     .signInWithAppleButtonStyle(.white)
-                    .frame(height: 38)
+                    .frame(height: compact ? 34 : 38)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .padding(.top, 2)
 
@@ -42,10 +46,10 @@ struct AuthView: View {
                         showPhone = true
                     } label: {
                         Label("Phone number", systemImage: "phone.fill")
-                            .font(.body.weight(.semibold))
+                            .font((compact ? Font.footnote : Font.body).weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 24)
+                            .frame(maxWidth: .infinity, minHeight: compact ? 20 : 24)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
@@ -53,7 +57,9 @@ struct AuthView: View {
                     .foregroundStyle(.black)
                 }
                 .padding(.horizontal, 4)
-                .padding(.bottom, 8)
+                .padding(.bottom, 4)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height)
+              }
             }
             .navigationDestination(isPresented: $showPhone) {
                 PhoneAuthView(mode: .signIn)
