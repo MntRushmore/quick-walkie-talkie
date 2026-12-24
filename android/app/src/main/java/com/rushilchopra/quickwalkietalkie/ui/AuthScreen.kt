@@ -69,10 +69,10 @@ fun AuthScreen(model: WalkieViewModel) {
             Button(
                 onClick = {
                     scope.launch {
-                        model.requestOtp(phone)?.let {
+                        model.startPhoneSignIn(context as? android.app.Activity, phone)?.let {
                             normalized = it.first
                             hinted = it.second
-                            awaiting = true
+                            awaiting = !it.third
                         }
                     }
                 },
@@ -96,7 +96,7 @@ fun AuthScreen(model: WalkieViewModel) {
             }
             Spacer(Modifier.height(12.dp))
             Button(
-                onClick = { scope.launch { model.verifyOtp(normalized, code) } },
+                onClick = { scope.launch { model.verifyPhoneCode(normalized, code) } },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = WalkieAccent, contentColor = Color.Black),
                 shape = RoundedCornerShape(16.dp),

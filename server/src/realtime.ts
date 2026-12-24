@@ -57,9 +57,9 @@ export function attachRealtime(
     }
   }
 
-  function broadcastPresence(userId: string, online: boolean): void {
+  async function broadcastPresence(userId: string, online: boolean): Promise<void> {
     if (db.isClosed) return;
-    for (const friendId of db.listFriendIds(userId)) {
+    for (const friendId of await db.listFriendIds(userId)) {
       send(friendId, { type: "presence", userId, online });
     }
   }
@@ -81,7 +81,7 @@ export function attachRealtime(
     const wasOnline = isOnline(session.userId);
     socketsFor(session.userId).add(client);
     socket.send(JSON.stringify({ type: "welcome", userId: session.userId }));
-    if (!wasOnline) broadcastPresence(session.userId, true);
+    if (!wasOnline) void broadcastPresence(session.userId, true).catch(() => undefined);
 
     socket.on("message", (raw) => {
       void handleMessage(client, raw.toString());
@@ -92,7 +92,7 @@ export function attachRealtime(
       set?.delete(client);
       if (set && set.size === 0) {
         clients.delete(session.userId);
-        broadcastPresence(session.userId, false);
+        void broadcastPresence(session.userId, false).catch(() => undefined);
       }
     });
   }
@@ -118,9 +118,9 @@ export function attachRealtime(
       return;
     }
 
-    const from = db.getUser(client.userId);
-    const to = db.getUser(toUserId);
-    if (!from || !to || !db.areFriends(from.id, to.id) || db.eitherBlocked(from, to)) {
+    const from = await db.getUser(client.userId);
+    const to = await db.getUser(toUserId);
+    if (!from || !to || !await db.areFriends(from.id, to.id) || await db.eitherBlocked(from, to)) {
       client.socket.send(JSON.stringify({ type: "error", message: "Walkie-talkie is only available after both people accept." }));
       return;
     }

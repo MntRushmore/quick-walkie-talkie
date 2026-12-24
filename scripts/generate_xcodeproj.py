@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 WATCH = ROOT / "QuickWalkieTalkie"
 IOS = ROOT / "iOS"
 SHARED = ROOT / "Shared"
+IOS_ONLY_SHARED = {"FirebasePhoneAuth.swift"}
+FIREBASE_PACKAGE_URL = "https://github.com/firebase/firebase-ios-sdk"
+FIREBASE_MIN_VERSION = "13.3.0"
 PROJ = ROOT / "QuickWalkieTalkie.xcodeproj"
 
 
@@ -121,9 +124,17 @@ def file_type(path: Path) -> str:
 
 def main() -> None:
     shared_sources = collect_swift(SHARED)
+    # Firebase phone verification only runs on iPhone/iPad; FirebaseAuth is linked to the iOS target only.
+    ios_only_shared = [path for path in shared_sources if path.name in IOS_ONLY_SHARED]
+    watch_shared_sources = [path for path in shared_sources if path not in ios_only_shared]
     ios_sources = collect_swift(IOS)
     watch_sources = collect_swift(WATCH)
     ios_resources = [IOS / "Assets.xcassets", IOS / "PrivacyInfo.xcprivacy"]
+    google_service = IOS / "GoogleService-Info.plist"
+    if google_service.exists():
+        # Firebase config for phone verification; bundled into the iPhone/iPad app only when present.
+        ios_resources.append(google_service)
+        extras.append(google_service)
     watch_resources = [WATCH / "Assets.xcassets", WATCH / "PrivacyInfo.xcprivacy"]
     extras = [
         IOS / "Info.plist",
@@ -163,9 +174,50 @@ def main() -> None:
         return build
 
     ios_source_builds = [add_build(path, "ios", "Sources") for path in ios_sources + shared_sources]
-    watch_source_builds = [add_build(path, "watch", "Sources") for path in watch_sources + shared_sources]
+    watch_source_builds = [add_build(path, "watch", "Sources") for path in watch_sources + watch_shared_sources]
     ios_resource_builds = [add_build(path, "ios", "Resources") for path in ios_resources]
     watch_resource_builds = [add_build(path, "watch", "Resources") for path in watch_resources]
+
+    firebase_pkg = xid("pkg:firebase")
+    firebase_products = {name: xid(f"pkgproduct:firebase:{name}") for name in ("FirebaseAuth", "FirebaseCore")}
+    firebase_product_builds = {name: xid(f"pkgbuild:firebase:{name}") for name in firebase_products}
+    for name, build in firebase_product_builds.items():
+        build_files.append(
+            f"\t\t{build} /* {name} in Frameworks */ = {{isa = PBXBuildFile; productRef = {firebase_products[name]} /* {name} */; }};"
+        )
+    firebase_framework_lines = "\n".join(
+        f"\t\t\t\t{build} /* {name} in Frameworks */," for name, build in firebase_product_builds.items()
+    )
+    firebase_dep_lines = "\n".join(f"\t\t\t\t{ref} /* {name} */," for name, ref in firebase_products.items())
+    q = chr(34)
+    product_blocks = "\n".join(
+        "\n".join([
+            f"\t\t{ref} /* {name} */ = {{",
+            f"\t\t\tisa = XCSwiftPackageProductDependency;",
+            f"\t\t\tpackage = {firebase_pkg} /* XCRemoteSwiftPackageReference {q}firebase-ios-sdk{q} */;",
+            f"\t\t\tproductName = {name};",
+            f"\t\t}};",
+        ])
+        for name, ref in firebase_products.items()
+    )
+    firebase_sections = "\n".join([
+        "",
+        "/* Begin XCRemoteSwiftPackageReference section */",
+        f"\t\t{firebase_pkg} /* XCRemoteSwiftPackageReference {q}firebase-ios-sdk{q} */ = {{",
+        f"\t\t\tisa = XCRemoteSwiftPackageReference;",
+        f"\t\t\trepositoryURL = {q}{FIREBASE_PACKAGE_URL}{q};",
+        f"\t\t\trequirement = {{",
+        f"\t\t\t\tkind = upToNextMajorVersion;",
+        f"\t\t\t\tminimumVersion = {FIREBASE_MIN_VERSION};",
+        f"\t\t\t}};",
+        f"\t\t}};",
+        "/* End XCRemoteSwiftPackageReference section */",
+        "",
+        "/* Begin XCSwiftPackageProductDependency section */",
+        product_blocks,
+        "/* End XCSwiftPackageProductDependency section */",
+        "",
+    ])
 
     embed_build = xid("embed:watch")
     embed_build_line = (
@@ -290,6 +342,7 @@ def main() -> None:
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+{firebase_framework_lines}
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		}};
@@ -343,6 +396,9 @@ def main() -> None:
 				{target_dep} /* PBXTargetDependency */,
 			);
 			name = QuickWalkieTalkie;
+			packageProductDependencies = (
+{firebase_dep_lines}
+			);
 			productName = QuickWalkieTalkie;
 			productReference = {ios_product_ref} /* QuickWalkieTalkie.app */;
 			productType = "com.apple.product-type.application";
@@ -391,6 +447,9 @@ def main() -> None:
 				Base,
 			);
 			mainGroup = {main_group};
+			packageReferences = (
+				{firebase_pkg} /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			productRefGroup = {products_group} /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -400,7 +459,7 @@ def main() -> None:
 			);
 		}};
 /* End PBXProject section */
-
+{firebase_sections}
 /* Begin PBXResourcesBuildPhase section */
 		{ios_resources_phase} /* Resources */ = {{
 			isa = PBXResourcesBuildPhase;
@@ -433,7 +492,7 @@ def main() -> None:
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-{build_id_lines(watch_source_builds, watch_sources + shared_sources, "Sources")}
+{build_id_lines(watch_source_builds, watch_sources + watch_shared_sources, "Sources")}
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		}};

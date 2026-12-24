@@ -12,6 +12,10 @@ settings:
     WATCHOS_DEPLOYMENT_TARGET: "10.0"
     DEVELOPMENT_TEAM: SG4YJW2K5Z
     CODE_SIGN_STYLE: Automatic
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 13.3.0
 targets:
   QuickWalkieTalkie:
     type: application
@@ -20,7 +24,15 @@ targets:
     sources:
       - path: iOS
       - path: Shared
+      # Firebase config for phone verification; only bundled when the file has been added.
+      - path: iOS/GoogleService-Info.plist
+        optional: true
+        buildPhase: resources
     dependencies:
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseCore
       - target: QuickWalkieTalkie Watch App
         embed: true
         copy:
@@ -67,6 +79,9 @@ targets:
     sources:
       - path: QuickWalkieTalkie
       - path: Shared
+        excludes:
+          # iPhone/iPad only: FirebaseAuth is not linked into the Watch app.
+          - Services/FirebasePhoneAuth.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rushilchopra.quickwalkietalkie.watchkitapp

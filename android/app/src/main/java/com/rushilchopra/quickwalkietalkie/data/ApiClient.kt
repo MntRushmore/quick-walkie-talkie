@@ -37,6 +37,11 @@ class ApiClient {
         return AuthResponse(body.getString("token"), parseUser(body.getJSONObject("user")))
     }
 
+    fun signInFirebase(idToken: String): AuthResponse {
+        val body = post("/auth/firebase", JSONObject().put("idToken", idToken), authed = false)
+        return AuthResponse(body.getString("token"), parseUser(body.getJSONObject("user")))
+    }
+
     fun wake() {
         runCatching { get("/health") }
     }

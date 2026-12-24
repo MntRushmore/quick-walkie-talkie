@@ -73,7 +73,8 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
     var busy by mutableStateOf(false)
         private set
 
-    val isSignedIn: Boolean get() = !api.token.isNullOrBlank() && user != null
+    // A saved token means signed in; the profile may still be loading while the free server wakes up.
+    val isSignedIn: Boolean get() = !api.token.isNullOrBlank()
 
     val carouselContacts: List<Contact>
         get() {
@@ -90,7 +91,36 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
     fun bootstrap() {
         val token = store.token ?: return
         api.token = token
+        // Show the cached profile right away so a slow or unreachable server never looks like a sign-out.
+        if (user == null) user = loadCachedUser()
         viewModelScope.launch { restore() }
+    }
+
+    private fun loadCachedUser(): UserProfile? {
+        val raw = store.cachedUser ?: return null
+        return runCatching {
+            val json = org.json.JSONObject(raw)
+            UserProfile(
+                id = json.getString("id"),
+                displayName = json.optString("displayName"),
+                phone = if (json.isNull("phone")) null else json.optString("phone").ifBlank { null },
+                hasApple = json.optBoolean("hasApple"),
+                hasGoogle = json.optBoolean("hasGoogle"),
+                needsPhone = json.optBoolean("needsPhone"),
+            )
+        }.getOrNull()
+    }
+
+    private fun cacheUser(profile: UserProfile?) {
+        profile ?: return
+        store.cachedUser = org.json.JSONObject()
+            .put("id", profile.id)
+            .put("displayName", profile.displayName)
+            .put("phone", profile.phone ?: org.json.JSONObject.NULL)
+            .put("hasApple", profile.hasApple)
+            .put("hasGoogle", profile.hasGoogle)
+            .put("needsPhone", profile.needsPhone)
+            .toString()
     }
 
     fun onForeground() {
@@ -109,6 +139,58 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
         if (carouselContacts.any { it.id == id }) {
             selectedContactId = id
             loadHistory()
+        }
+    }
+
+    /** Verification id from Firebase phone auth; null when the server SMS path (or demo number) is used. */
+    var firebaseVerificationId: String? = null
+        private set
+    var firebasePhoneFlow = false
+        private set
+
+    /**
+     * Starts phone sign-in. Uses Firebase Authentication (SMS sent by Firebase) when configured,
+     * except for the App Review demo number which uses the fixed server code.
+     * Returns (normalized phone, devCode hint, signedInAutomatically).
+     */
+    suspend fun startPhoneSignIn(activity: android.app.Activity?, phone: String): Triple<String, String?, Boolean>? {
+        val e164 = PhoneNumber.toE164(phone) ?: run {
+            errorMessage = "Enter a valid phone number."
+            return null
+        }
+        firebaseVerificationId = null
+        firebasePhoneFlow = false
+        if (activity != null && e164 != FirebasePhoneAuthHelper.REVIEW_NUMBER && FirebasePhoneAuthHelper.isAvailable(activity)) {
+            return try {
+                val verificationId = FirebasePhoneAuthHelper.sendCode(activity, e164)
+                firebasePhoneFlow = true
+                firebaseVerificationId = verificationId
+                if (verificationId == null && FirebasePhoneAuthHelper.wasAutoVerified()) {
+                    val idToken = FirebasePhoneAuthHelper.confirmCode(null, "")
+                    val response = withContext(Dispatchers.IO) { api.signInFirebase(idToken) }
+                    completeSignIn(response.token, response.user)
+                    Triple(e164, null, true)
+                } else {
+                    Triple(e164, null, false)
+                }
+            } catch (error: Exception) {
+                errorMessage = error.message ?: "Could not send the verification code."
+                null
+            }
+        }
+        return requestOtp(phone)?.let { Triple(it.first, it.second, false) }
+    }
+
+    suspend fun verifyPhoneCode(phone: String, code: String): Boolean {
+        if (!firebasePhoneFlow) return verifyOtp(phone, code)
+        return try {
+            val idToken = FirebasePhoneAuthHelper.confirmCode(firebaseVerificationId, code)
+            val response = withContext(Dispatchers.IO) { api.signInFirebase(idToken) }
+            completeSignIn(response.token, response.user)
+            true
+        } catch (error: Exception) {
+            errorMessage = error.message ?: "That code is invalid or expired."
+            false
         }
     }
 
@@ -277,19 +359,46 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun restore() {
         try {
             user = withContext(Dispatchers.IO) { api.me() }
+            cacheUser(user)
+            restoreAttempts = 0
             refreshAll()
             connectRealtime()
             registerPushIfNeeded()
             startPolling()
+        } catch (error: ApiException) {
+            // Only a real 401 from the server signs out locally.
+            if (error.unauthorized) {
+                signOutLocal()
+            } else {
+                scheduleRestoreRetry()
+            }
         } catch (_: Exception) {
-            signOutLocal()
+            // Network error, timeout, or the free server waking up: keep the session and retry.
+            scheduleRestoreRetry()
         }
+    }
+
+    private var restoreRetryJob: kotlinx.coroutines.Job? = null
+    private var restoreAttempts = 0
+
+    private fun scheduleRestoreRetry() {
+        if (api.token.isNullOrBlank()) return
+        if (restoreRetryJob?.isActive == true) return
+        restoreAttempts += 1
+        val delayMs = (2_000L * restoreAttempts).coerceAtMost(30_000L)
+        restoreRetryJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            if (!api.token.isNullOrBlank()) restore()
+        }
+        connectRealtime()
+        startPolling()
     }
 
     private suspend fun completeSignIn(token: String, profile: UserProfile) {
         api.token = token
         store.token = token
         user = profile
+        cacheUser(profile)
         refreshAll()
         connectRealtime()
         registerPushIfNeeded()
@@ -298,6 +407,18 @@ class WalkieViewModel(application: Application) : AndroidViewModel(application) 
 
     private suspend fun refreshAll() {
         if (api.token.isNullOrBlank()) return
+        if (user == null) {
+            // Session kept through an earlier network failure before any profile was cached.
+            try {
+                user = withContext(Dispatchers.IO) { api.me() }
+            } catch (error: ApiException) {
+                if (error.unauthorized) signOutLocal()
+                return
+            } catch (_: Exception) {
+                return
+            }
+        }
+        cacheUser(user)
         try {
             val loadedContacts = withContext(Dispatchers.IO) { api.contacts() }
             val invites = withContext(Dispatchers.IO) { api.invites() }

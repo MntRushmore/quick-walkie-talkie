@@ -44,7 +44,7 @@ export async function sendPushToUser(
   userId: string,
   payload: PushPayload,
 ): Promise<void> {
-  const devices = db.listDevices(userId);
+  const devices = await db.listDevices(userId);
   if (devices.length === 0) return;
 
   await Promise.all(devices.map((device) => sendPushToDevice(config, device, payload)));
