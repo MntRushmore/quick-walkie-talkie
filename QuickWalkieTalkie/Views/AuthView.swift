@@ -58,7 +58,12 @@ struct AuthView: View {
                 PhoneAuthView(mode: .signIn)
             }
         }
-        .task { await model.api.wake() }
+        .task {
+            await model.api.wake()
+            #if DEBUG && targetEnvironment(simulator)
+            if ScreenshotMode.screen == "phone" { showPhone = true }
+            #endif
+        }
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) async {

@@ -41,6 +41,24 @@ struct RootView: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            guard ScreenshotMode.isActive else { return }
+            await ScreenshotMode.prepare(model)
+            path = NavigationPath()
+            switch ScreenshotMode.screen {
+            case "settings": path.append(AppRoute.settings)
+            case "invite": path.append(AppRoute.add)
+            case "contacts":
+                path.append(AppRoute.settings)
+                path.append(AppRoute.contacts)
+            case "talk":
+                if let c = model.selectedContact { path.append(AppRoute.talk(c)) }
+            case "phone": path.append(AppRoute.linkPhone)
+            default: break
+            }
+        }
+        #endif
         .alert("Quick Walkie Talkie", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }

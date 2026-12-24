@@ -24,6 +24,17 @@ struct RootView: View {
             }
         }
         .background(AppBackground())
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            guard ScreenshotMode.isActive else { return }
+            await ScreenshotMode.prepare(model)
+            switch ScreenshotMode.screen {
+            case "settings": showSettings = true
+            case "invite": showAdd = true
+            default: break
+            }
+        }
+        #endif
         .alert("Quick Walkie Talkie", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }

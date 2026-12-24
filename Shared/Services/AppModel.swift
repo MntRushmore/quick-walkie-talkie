@@ -97,6 +97,9 @@ final class AppModel: ObservableObject {
         audio.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }.store(in: &cancellables)
+        #if DEBUG && targetEnvironment(simulator)
+        if ScreenshotMode.isActive { return }
+        #endif
         if let token = KeychainStore.loadToken() {
             api.token = token
             // Show the cached profile right away so a slow or unreachable server never looks like a sign-out.
@@ -183,6 +186,9 @@ final class AppModel: ObservableObject {
 
     func refreshAll() async {
         guard api.token != nil else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        if ScreenshotMode.isActive { return }
+        #endif
         if user == nil {
             // Session kept through an earlier network failure before any profile was cached.
             do {

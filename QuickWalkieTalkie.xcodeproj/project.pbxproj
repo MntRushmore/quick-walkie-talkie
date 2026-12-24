@@ -29,6 +29,7 @@
 		0A6B72BEE824D5CEB52944E5 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */; };
 		C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3E08D736F5C25A47D9382F /* Haptics.swift */; };
 		6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */; };
+		AA0000000000000000000A01 /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000A00 /* ScreenshotMode.swift */; };
 		847806269D72103FE3875B71 /* PhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */; };
 		49D984F44F8B7D98EF6A08B3 /* RealtimeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72DE3243E5257DA318F12B90 /* RealtimeClient.swift */; };
 		3FDD978E424EC100A2ACAEF3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C393E1F09E3E4CB023B74A /* Theme.swift */; };
@@ -55,6 +56,7 @@
 		4B2448B8A9A1B3E1F1958918 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */; };
 		6C43C64DB54ED99E8F33DBA1 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3E08D736F5C25A47D9382F /* Haptics.swift */; };
 		ED1050A9426942595338AF54 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */; };
+		AA0000000000000000000A02 /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000A00 /* ScreenshotMode.swift */; };
 		FDDBC375300D8412D98B84D4 /* PhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */; };
 		E90F73D42DC2B137DE4CE5D6 /* RealtimeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72DE3243E5257DA318F12B90 /* RealtimeClient.swift */; };
 		C10C215FD818976C43C8F683 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C393E1F09E3E4CB023B74A /* Theme.swift */; };
@@ -104,6 +106,7 @@
 		45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 		EC3E08D736F5C25A47D9382F /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		AA0000000000000000000A00 /* ScreenshotMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotMode.swift; sourceTree = "<group>"; };
 		CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNumber.swift; sourceTree = "<group>"; };
 		72DE3243E5257DA318F12B90 /* RealtimeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeClient.swift; sourceTree = "<group>"; };
 		28C393E1F09E3E4CB023B74A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -272,6 +275,7 @@
 				45EB8048E8D748813E0E5CC2 /* GoogleSignIn.swift */,
 				EC3E08D736F5C25A47D9382F /* Haptics.swift */,
 				5F0D67CAA43B2EB216E1E95A /* KeychainStore.swift */,
+				AA0000000000000000000A00 /* ScreenshotMode.swift */,
 				CFD9E414EBD6B27FCD3C4FBB /* PhoneNumber.swift */,
 				72DE3243E5257DA318F12B90 /* RealtimeClient.swift */,
 			);
@@ -433,6 +437,7 @@
 				0A6B72BEE824D5CEB52944E5 /* GoogleSignIn.swift in Sources */,
 				C65AB3A0F3D33989C2E19D9D /* Haptics.swift in Sources */,
 				6F3F3671AEA7744D7B7C4F29 /* KeychainStore.swift in Sources */,
+				AA0000000000000000000A01 /* ScreenshotMode.swift in Sources */,
 				847806269D72103FE3875B71 /* PhoneNumber.swift in Sources */,
 				49D984F44F8B7D98EF6A08B3 /* RealtimeClient.swift in Sources */,
 				3FDD978E424EC100A2ACAEF3 /* Theme.swift in Sources */,
@@ -466,6 +471,7 @@
 				4B2448B8A9A1B3E1F1958918 /* GoogleSignIn.swift in Sources */,
 				6C43C64DB54ED99E8F33DBA1 /* Haptics.swift in Sources */,
 				ED1050A9426942595338AF54 /* KeychainStore.swift in Sources */,
+				AA0000000000000000000A02 /* ScreenshotMode.swift in Sources */,
 				FDDBC375300D8412D98B84D4 /* PhoneNumber.swift in Sources */,
 				E90F73D42DC2B137DE4CE5D6 /* RealtimeClient.swift in Sources */,
 				C10C215FD818976C43C8F683 /* Theme.swift in Sources */,
