@@ -57,7 +57,7 @@ targets:
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "5"
         APS_ENVIRONMENT: development
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
     configs:
@@ -100,7 +100,7 @@ targets:
         SKIP_INSTALL: YES
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "5"
         APS_ENVIRONMENT: development
         WATCHOS_DEPLOYMENT_TARGET: "10.0"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"

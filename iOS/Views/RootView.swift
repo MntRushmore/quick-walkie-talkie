@@ -23,7 +23,7 @@ struct RootView: View {
                 AuthView()
             }
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(AppBackground())
         .alert("Quick Walkie Talkie", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }

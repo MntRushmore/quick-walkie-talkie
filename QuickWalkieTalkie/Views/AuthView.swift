@@ -8,10 +8,20 @@ struct AuthView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(Theme.accent.opacity(0.14))
+                            .frame(width: 40, height: 40)
+                        Image(systemName: "mic.fill")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(Theme.accent)
+                    }
                     Text("Quick Walkie Talkie")
                         .font(.headline)
                         .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(2)
                     Text("Hold to talk on Apple Watch")
                         .font(.caption2)
                         .foregroundStyle(Theme.muted)
@@ -25,16 +35,24 @@ struct AuthView: View {
                     .signInWithAppleButtonStyle(.white)
                     .frame(height: 40)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .padding(.top, 2)
 
-                    Button("Sign in with Phone") {
+                    Button {
                         Haptics.click()
                         showPhone = true
+                    } label: {
+                        Label("Phone number", systemImage: "phone.fill")
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.accent)
                     .foregroundStyle(.black)
                 }
                 .padding(.horizontal, 4)
+                .padding(.bottom, 8)
             }
             .navigationDestination(isPresented: $showPhone) {
                 PhoneAuthView(mode: .signIn)

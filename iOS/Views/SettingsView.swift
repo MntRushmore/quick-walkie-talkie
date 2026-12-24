@@ -22,9 +22,9 @@ struct SettingsView: View {
                     }
                 }
                 Section("People") {
-                    NavigationLink("Contacts") { ContactsManageView() }
-                    NavigationLink("Invites") { InvitesView() }
-                    NavigationLink("Blocked") { BlockedView() }
+                    NavigationLink { ContactsManageView() } label: { Label("Contacts", systemImage: "person.2.fill") }
+                    NavigationLink { InvitesView() } label: { Label("Invites", systemImage: "envelope.fill") }
+                    NavigationLink { BlockedView() } label: { Label("Blocked", systemImage: "hand.raised.fill") }
                 }
                 Section("Walkie") {
                     Toggle("Sounds", isOn: Binding(
@@ -35,8 +35,10 @@ struct SettingsView: View {
                         get: { AppSettings.hapticsEnabled },
                         set: { AppSettings.hapticsEnabled = $0 }
                     ))
-                    Button("Show tips again") {
+                    Button {
                         model.showOnboarding = true
+                    } label: {
+                        Label("Show tips again", systemImage: "lightbulb.fill")
                     }
                 }
                 Section {
@@ -63,6 +65,7 @@ struct SettingsView: View {
             .sheet(isPresented: $showLinkPhone) {
                 LinkPhoneView()
             }
+            .tint(Theme.accent)
             .confirmationDialog("Delete account?", isPresented: $confirmDelete) {
                 Button("Delete Account", role: .destructive) {
                     Task {

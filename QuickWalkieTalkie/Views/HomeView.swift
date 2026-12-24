@@ -7,23 +7,37 @@ struct HomeView: View {
     @State private var scrolledID: String?
 
     var body: some View {
-        VStack(spacing: 4) {
-            topBar
-            if let invite = model.incomingInvites.first {
-                invitePrompt(invite)
-            } else if let clip = pendingClip {
-                clipPrompt(clip)
+        GeometryReader { geo in
+            let h = geo.size.height
+            let w = geo.size.width
+            let compact = h < 180
+            let hasBanner = model.incomingInvites.first != nil || pendingClip != nil
+            let carouselHeight: CGFloat = compact ? 38 : 46
+            // Size the talk button from the space left after the fixed rows so nothing overlaps.
+            let reserved: CGFloat = 28 + (hasBanner ? 30 : 0) + carouselHeight + (compact ? 28 : 34) + 16 + 16
+            let buttonSize = max(52, min(compact ? 70 : 86, w * 0.46, h - reserved))
+
+            VStack(spacing: compact ? 2 : 4) {
+                topBar
+                if let invite = model.incomingInvites.first {
+                    invitePrompt(invite)
+                } else if let clip = pendingClip {
+                    clipPrompt(clip)
+                }
+                if model.carouselContacts.isEmpty {
+                    Spacer(minLength: 0)
+                    emptyState
+                    Spacer(minLength: 0)
+                } else {
+                    carousel(selectedSize: carouselHeight - 6)
+                        .frame(height: carouselHeight)
+                    identity
+                    Spacer(minLength: 2)
+                    holdButton(size: buttonSize)
+                    statusLine
+                }
             }
-            if model.carouselContacts.isEmpty {
-                Text("Invite someone with +")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.muted)
-            } else {
-                carousel
-                identity
-                holdButton
-                statusLine
-            }
+            .frame(width: w, height: h)
         }
         .padding(.horizontal, 2)
         .background(Theme.background.ignoresSafeArea())
@@ -63,10 +77,11 @@ struct HomeView: View {
             NavigationLink(value: AppRoute.add) {
                 Image(systemName: "plus")
                     .font(.caption.weight(.bold))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
                     .background(Theme.card, in: Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Invite someone")
             Spacer()
             if model.incomingInvites.count > 1 {
                 NavigationLink(value: AppRoute.invites) {
@@ -79,23 +94,43 @@ struct HomeView: View {
                 .buttonStyle(.plain)
             }
             NavigationLink(value: AppRoute.settings) {
-                Image(systemName: "gearshape")
+                Image(systemName: "gearshape.fill")
                     .font(.caption.weight(.semibold))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
                     .background(Theme.card, in: Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+        }
+        .frame(height: 28)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "person.2.wave.2.fill")
+                .font(.title3)
+                .foregroundStyle(Theme.accent)
+            Text("No contacts yet")
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            NavigationLink(value: AppRoute.add) {
+                Label("Invite", systemImage: "plus")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.accent)
+            .foregroundStyle(.black)
         }
     }
 
-    private var carousel: some View {
+    private func carousel(selectedSize: CGFloat) -> some View {
         GeometryReader { geo in
-            let selectedSize: CGFloat = 46
-            let sidePad = max((geo.size.width - selectedSize) / 2, 18)
+            let sidePad = max((geo.size.width - (selectedSize + 2)) / 2, 12)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     ForEach(model.carouselContacts) { contact in
-                        avatar(contact)
+                        avatar(contact, selectedSize: selectedSize)
                             .id(contact.id)
                     }
                 }
@@ -110,11 +145,11 @@ struct HomeView: View {
                 Haptics.detent()
             }
         }
-        .frame(height: 54)
     }
 
-    private func avatar(_ contact: Contact) -> some View {
+    private func avatar(_ contact: Contact, selectedSize: CGFloat) -> some View {
         let selected = contact.id == model.selectedContactID
+        let size = selected ? selectedSize : selectedSize * 0.7
         return Button {
             model.selectContact(contact.id)
             scrolledID = contact.id
@@ -125,63 +160,67 @@ struct HomeView: View {
                     .fill(selected ? Theme.accent.opacity(0.22) : Theme.card)
                     .overlay(
                         Circle()
-                            .stroke(selected ? Theme.accent : Color.white.opacity(0.14), lineWidth: selected ? 3 : 1)
+                            .stroke(selected ? Theme.accent : Color.white.opacity(0.14), lineWidth: selected ? 2.5 : 1)
                     )
-                    .frame(width: selected ? 46 : 32, height: selected ? 46 : 32)
+                    .frame(width: size, height: size)
                     .overlay(
                         Text(initials(for: contact))
                             .font(selected ? .headline : .caption2)
+                            .minimumScaleFactor(0.6)
                             .foregroundStyle(selected ? Color.white : Theme.muted)
                     )
+                if selected {
+                    Circle()
+                        .fill(contact.online ? Theme.accent : Theme.muted)
+                        .frame(width: 8, height: 8)
+                        .overlay(Circle().stroke(Theme.background, lineWidth: 1.5))
+                }
+            }
+            .overlay(alignment: .topTrailing) {
                 if contact.unreadCount > 0 {
                     Circle()
                         .fill(Theme.warning)
                         .frame(width: 8, height: 8)
-                        .offset(x: 2, y: -18)
-                }
-                if selected {
-                    Circle()
-                        .fill(contact.online ? Theme.accent : Theme.muted)
-                        .frame(width: 9, height: 9)
-                        .overlay(Circle().stroke(Theme.background, lineWidth: 1.5))
-                        .offset(x: 1, y: 1)
                 }
             }
-            .opacity(selected ? 1 : 0.5)
-            .frame(width: 48, height: 50)
+            .opacity(selected ? 1 : 0.55)
+            .frame(width: selectedSize + 2, height: selectedSize + 4)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(contact.displayName)
     }
 
     private var identity: some View {
-        VStack(spacing: 1) {
+        VStack(spacing: 0) {
             Text(model.selectedContact?.displayName ?? "Walkie")
                 .font(.headline)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(presenceText)
                 .font(.caption2)
                 .foregroundStyle(holding ? Theme.accent : Theme.muted)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
     }
 
-    private var holdButton: some View {
+    private func holdButton(size: CGFloat) -> some View {
         ZStack {
             Circle()
-                .stroke(Theme.accent.opacity(holding ? 0.7 : 0.22), lineWidth: holding ? 4 : 2)
-                .frame(width: 96, height: 96)
+                .stroke(Theme.accent.opacity(holding ? 0.7 : 0.25), lineWidth: holding ? 4 : 2)
+                .frame(width: size + 8, height: size + 8)
             Circle()
                 .fill(holding ? Theme.accent : Theme.card)
-                .frame(width: 82, height: 82)
+                .frame(width: size, height: size)
             VStack(spacing: 2) {
                 Image(systemName: holding ? "waveform" : "mic.fill")
-                    .font(.title3.weight(.bold))
+                    .font(.system(size: size * 0.26, weight: .bold))
                 Text(holding ? "LIVE" : "HOLD")
                     .font(.caption2.weight(.bold))
             }
             .foregroundStyle(holding ? .black : .white)
         }
+        .frame(width: size + 10, height: size + 10)
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -215,7 +254,9 @@ struct HomeView: View {
             }
         }
         .font(.caption2)
-        .frame(height: 18)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(height: 16)
     }
 
     private var waveform: some View {
@@ -223,25 +264,36 @@ struct HomeView: View {
             ForEach(Array(model.audio.levels.enumerated()), id: \.offset) { _, level in
                 Capsule()
                     .fill(Theme.accent)
-                    .frame(width: 3, height: 6 + level * 12)
+                    .frame(width: 3, height: 4 + level * 10)
             }
         }
     }
 
     private func invitePrompt(_ invite: Invite) -> some View {
-        VStack(spacing: 4) {
-            Text("\(invite.from?.displayName ?? invite.phone) invited you")
+        HStack(spacing: 4) {
+            Text(invite.from?.displayName ?? invite.phone)
                 .font(.caption2)
                 .lineLimit(1)
-            HStack {
-                Button("Accept") { Task { await model.accept(invite) } }
-                    .tint(Theme.accent)
-                Button("Decline") { Task { await model.decline(invite) } }
-                    .tint(Theme.danger)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 2)
+            Button {
+                Task { await model.accept(invite) }
+            } label: {
+                Image(systemName: "checkmark")
             }
-            .font(.caption)
+            .tint(Theme.accent)
+            .accessibilityLabel("Accept invite")
+            Button {
+                Task { await model.decline(invite) }
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .tint(Theme.danger)
+            .accessibilityLabel("Decline invite")
         }
-        .padding(.vertical, 2)
+        .buttonStyle(.bordered)
+        .controlSize(.mini)
+        .frame(height: 28)
     }
 
     private func clipPrompt(_ clip: VoiceClip) -> some View {
@@ -250,8 +302,12 @@ struct HomeView: View {
         } label: {
             Label("Play walkie", systemImage: "play.circle.fill")
                 .font(.caption2)
+                .lineLimit(1)
         }
+        .buttonStyle(.bordered)
+        .controlSize(.mini)
         .tint(Theme.accent)
+        .frame(height: 28)
     }
 
     private var pendingClip: VoiceClip? {

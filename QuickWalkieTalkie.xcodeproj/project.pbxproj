@@ -529,7 +529,7 @@
 				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				APS_ENVIRONMENT = development;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -558,7 +558,7 @@
 				CODE_SIGN_ENTITLEMENTS = iOS/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				APS_ENVIRONMENT = production;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -587,7 +587,7 @@
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				APS_ENVIRONMENT = development;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -615,7 +615,7 @@
 				CODE_SIGN_ENTITLEMENTS = QuickWalkieTalkie/QuickWalkieTalkie.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				APS_ENVIRONMENT = production;
 				DEVELOPMENT_TEAM = SG4YJW2K5Z;
 				GENERATE_INFOPLIST_FILE = NO;

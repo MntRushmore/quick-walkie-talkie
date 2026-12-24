@@ -9,21 +9,24 @@ struct OTPView: View {
     @State private var code = ""
 
     var body: some View {
-        VStack(spacing: 6) {
-            Text("Enter code")
-                .font(.caption2)
-                .foregroundStyle(Theme.muted)
-            Text(code.isEmpty ? "••••••" : code)
-                .font(.title3.monospacedDigit())
-            if let hintedCode {
-                Text("Dev code \(hintedCode)")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.warning)
+        VStack(spacing: 2) {
+            HStack(spacing: 6) {
+                Text(code.isEmpty ? "••••••" : code)
+                    .font(.headline.monospacedDigit())
+                    .lineLimit(1)
+                if let hintedCode {
+                    Text("Dev \(hintedCode)")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.warning)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
             }
-            PhoneKeypadView(title: PhoneNumber.pretty(phone), value: $code, maxDigits: 6, confirmTitle: "Verify") {
+            PhoneKeypadView(title: "Code", value: $code, maxDigits: 6, confirmTitle: "Verify") {
                 Task { await verify() }
             }
         }
+        .navigationTitle("Enter code")
     }
 
     private func verify() async {

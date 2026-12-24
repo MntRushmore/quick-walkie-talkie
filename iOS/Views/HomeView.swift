@@ -11,20 +11,21 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { geo in
             let pad = geo.size.width >= 700
-            VStack(spacing: pad ? 22 : 16) {
+            VStack(spacing: pad ? 20 : 12) {
                 topBar
                 if pad {
                     iPadLayout
                 } else {
-                    phoneLayout
+                    phoneLayout(height: geo.size.height)
                 }
             }
-            .padding(.horizontal, pad ? 36 : 18)
-            .padding(.vertical, 12)
-            .frame(maxWidth: pad ? 980 : .infinity, maxHeight: .infinity)
+            .padding(.horizontal, pad ? 32 : 16)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
+            .frame(maxWidth: pad ? 1040 : .infinity, maxHeight: .infinity)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(AppBackground())
         .task {
             await model.refreshAll()
             scrolledID = model.selectedContactID
@@ -40,97 +41,147 @@ struct HomeView: View {
         }
     }
 
+    // MARK: - Top bar
+
     private var topBar: some View {
-        HStack {
-            Button {
+        HStack(spacing: 12) {
+            circleButton("plus", label: "Invite someone") {
                 showAdd = true
                 Haptics.click()
-            } label: {
-                Image(systemName: "plus")
-                    .font(.headline.weight(.bold))
-                    .frame(width: 42, height: 42)
-                    .background(Theme.card, in: Circle())
             }
-            Spacer()
-            VStack(spacing: 2) {
+            Spacer(minLength: 4)
+            VStack(spacing: 3) {
                 Text("Quick Walkie Talkie")
                     .font(.headline)
-                Text(connectionLabel)
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(model.isRealtimeConnected ? Theme.accent : Theme.warning)
+                        .frame(width: 6, height: 6)
+                    Text(connectionLabel)
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
             }
-            Spacer()
-            Button {
+            Spacer(minLength: 4)
+            circleButton("gearshape.fill", label: "Settings") {
                 showSettings = true
                 Haptics.click()
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.headline)
-                    .frame(width: 42, height: 42)
-                    .background(Theme.card, in: Circle())
             }
         }
-        .foregroundStyle(.white)
     }
 
-    private var phoneLayout: some View {
-        VStack(spacing: 18) {
+    private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(Theme.card, in: Circle())
+                .overlay(Circle().stroke(Color.white.opacity(0.08), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    // MARK: - Phone
+
+    private func phoneLayout(height: CGFloat) -> some View {
+        let compact = height < 700
+        let avatarSize: CGFloat = compact ? 56 : 68
+        let buttonSize: CGFloat = min(compact ? 136 : 172, max(112, height * 0.25))
+        return VStack(spacing: compact ? 10 : 14) {
             inviteOrClip
             if model.carouselContacts.isEmpty {
+                Spacer(minLength: 0)
                 emptyState
+                Spacer(minLength: 0)
             } else {
-                carousel(avatarSize: 72)
+                carousel(avatarSize: avatarSize)
                 identity
-                Spacer(minLength: 8)
-                holdButton(size: 168)
+                Spacer(minLength: 4)
+                holdButton(size: buttonSize)
                 statusLine
+                Spacer(minLength: 4)
             }
-            Spacer(minLength: 8)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    // MARK: - iPad
+
     private var iPadLayout: some View {
-        HStack(alignment: .center, spacing: 28) {
-            VStack(alignment: .leading, spacing: 16) {
+        HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 14) {
                 inviteOrClip
-                Text("Recent")
+                Text("Contacts")
                     .font(.headline)
                     .foregroundStyle(Theme.muted)
                 if model.carouselContacts.isEmpty {
                     emptyState
+                    Spacer(minLength: 0)
                 } else {
-                    contactGrid
+                    ScrollView {
+                        contactGrid
+                            .padding(.vertical, 4)
+                    }
                 }
             }
-            .frame(maxWidth: 420)
-            .padding(22)
-            .background(Theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 28))
+            .frame(maxWidth: 400, maxHeight: .infinity, alignment: .top)
+            .padding(20)
+            .background(Theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
 
-            VStack(spacing: 18) {
-                if model.selectedContact != nil {
-                    identity
-                    holdButton(size: 220)
-                    statusLine
-                } else {
-                    emptyState
+            GeometryReader { geo in
+                VStack(spacing: 18) {
+                    if model.selectedContact != nil {
+                        Spacer(minLength: 0)
+                        identity
+                        Spacer(minLength: 8)
+                        holdButton(size: min(220, max(140, geo.size.height * 0.34)))
+                        statusLine
+                        Spacer(minLength: 0)
+                    } else {
+                        Spacer(minLength: 0)
+                        emptyState
+                        Spacer(minLength: 0)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity)
-            .padding(28)
-            .background(Theme.card.opacity(0.55), in: RoundedRectangle(cornerRadius: 32))
+            .padding(24)
+            .background(Theme.card.opacity(0.5), in: RoundedRectangle(cornerRadius: 32, style: .continuous))
         }
+        .frame(maxHeight: .infinity)
     }
 
+    // MARK: - Pieces
+
     private var emptyState: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 14) {
+            Image(systemName: "person.2.wave.2.fill")
+                .font(.system(size: 40))
+                .foregroundStyle(Theme.accent)
             Text("No contacts yet")
-                .font(.headline)
-            Text("Tap + to invite someone from Contacts. They must Accept before you can talk.")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.white)
+            Text("Tap + to invite someone from Contacts. They must accept before you can talk.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
+            Button {
+                showAdd = true
+                Haptics.click()
+            } label: {
+                Label("Invite someone", systemImage: "plus")
+            }
+            .buttonStyle(AccentButtonStyle())
+            .frame(maxWidth: 280)
         }
-        .padding(20)
+        .padding(24)
+        .frame(maxWidth: 420)
     }
 
     @ViewBuilder
@@ -143,18 +194,19 @@ struct HomeView: View {
             } label: {
                 Label(clip.fromUserId == model.selectedContactID ? "Play missed walkie" : "Play walkie", systemImage: "play.circle.fill")
                     .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(14)
-                    .background(Theme.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Theme.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .tint(Theme.accent)
         }
     }
 
     private func inviteCard(_ invite: Invite) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Text("\(invite.from?.displayName ?? invite.phone) invited you")
                 .font(.headline)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
             HStack(spacing: 12) {
                 Button("Accept") { Task { await model.accept(invite) } }
                     .buttonStyle(AccentButtonStyle())
@@ -162,22 +214,23 @@ struct HomeView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Theme.danger.opacity(0.9), in: RoundedRectangle(cornerRadius: 16))
+                    .background(Theme.danger.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
         .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func carousel(avatarSize: CGFloat) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
                 ForEach(model.carouselContacts) { contact in
-                    avatar(contact, size: contact.id == model.selectedContactID ? avatarSize : avatarSize * 0.78)
+                    avatarItem(contact, size: avatarSize)
                         .id(contact.id)
                 }
             }
             .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
@@ -187,12 +240,33 @@ struct HomeView: View {
             model.selectContact(id)
             Haptics.detent()
         }
-        .frame(height: avatarSize + 28)
+    }
+
+    private func avatarItem(_ contact: Contact, size: CGFloat) -> some View {
+        let selected = contact.id == model.selectedContactID
+        return Button {
+            model.selectContact(contact.id)
+            scrolledID = contact.id
+            Haptics.click()
+        } label: {
+            VStack(spacing: 6) {
+                avatar(contact, size: selected ? size : size * 0.82)
+                    .frame(width: size, height: size)
+                Text(contact.displayName)
+                    .font(.caption2.weight(selected ? .bold : .medium))
+                    .foregroundStyle(selected ? .white : Theme.muted)
+                    .lineLimit(1)
+                    .frame(width: size + 16)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(contact.displayName)
     }
 
     private var contactGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 14)], spacing: 14) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 14)], spacing: 16) {
             ForEach(model.carouselContacts) { contact in
+                let selected = contact.id == model.selectedContactID
                 Button {
                     model.selectContact(contact.id)
                     Haptics.click()
@@ -200,9 +274,9 @@ struct HomeView: View {
                     VStack(spacing: 8) {
                         avatar(contact, size: 68)
                         Text(contact.displayName)
-                            .font(.caption.weight(.semibold))
+                            .font(.caption.weight(selected ? .bold : .semibold))
                             .lineLimit(1)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(selected ? .white : Theme.muted)
                     }
                 }
                 .buttonStyle(.plain)
@@ -212,44 +286,41 @@ struct HomeView: View {
 
     private func avatar(_ contact: Contact, size: CGFloat) -> some View {
         let selected = contact.id == model.selectedContactID
-        return Button {
-            model.selectContact(contact.id)
-            scrolledID = contact.id
-            Haptics.click()
-        } label: {
-            ZStack(alignment: .bottomTrailing) {
-                Circle()
-                    .fill(selected ? Theme.accent.opacity(0.22) : Theme.card)
-                    .overlay(Circle().stroke(selected ? Theme.accent : Color.white.opacity(0.12), lineWidth: selected ? 3 : 1))
-                    .frame(width: size, height: size)
-                    .overlay(
-                        Text(initials(for: contact))
-                            .font(selected ? .title2.weight(.bold) : .headline)
-                            .foregroundStyle(selected ? .white : Theme.muted)
-                    )
-                if contact.unreadCount > 0 {
-                    Text("\(min(contact.unreadCount, 9))")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.black)
-                        .padding(5)
-                        .background(Theme.warning, in: Circle())
-                        .offset(x: 4, y: -size + 18)
-                }
-                Circle()
-                    .fill(contact.online ? Theme.accent : Theme.muted)
-                    .frame(width: 12, height: 12)
-                    .overlay(Circle().stroke(Theme.background, lineWidth: 2))
+        return ZStack(alignment: .bottomTrailing) {
+            Circle()
+                .fill(selected ? Theme.accent.opacity(0.22) : Theme.card)
+                .overlay(Circle().stroke(selected ? Theme.accent : Color.white.opacity(0.12), lineWidth: selected ? 3 : 1))
+                .frame(width: size, height: size)
+                .overlay(
+                    Text(initials(for: contact))
+                        .font(selected ? .title2.weight(.bold) : .headline)
+                        .foregroundStyle(selected ? .white : Theme.muted)
+                )
+            Circle()
+                .fill(contact.online ? Theme.accent : Theme.muted)
+                .frame(width: 12, height: 12)
+                .overlay(Circle().stroke(Theme.background, lineWidth: 2))
+        }
+        .overlay(alignment: .topTrailing) {
+            if contact.unreadCount > 0 {
+                Text("\(min(contact.unreadCount, 9))")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.black)
+                    .padding(5)
+                    .background(Theme.warning, in: Circle())
+                    .offset(x: 4, y: -4)
             }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(contact.displayName)
     }
 
     private var identity: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Text(model.selectedContact?.displayName ?? "Walkie")
-                    .font(.title.weight(.bold))
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 if model.selectedContact?.favorite == true {
                     Image(systemName: "star.fill").foregroundStyle(Theme.warning)
                 }
@@ -260,38 +331,59 @@ struct HomeView: View {
             Text(presenceText)
                 .font(.subheadline)
                 .foregroundStyle(holding ? Theme.accent : Theme.muted)
-            HStack(spacing: 16) {
-                Button("History") { showHistory = true }
+                .lineLimit(1)
+            HStack(spacing: 8) {
+                pill("History", symbol: "clock.arrow.circlepath") { showHistory = true }
                 if let contact = model.selectedContact {
-                    Button(contact.muted ? "Unmute" : "Mute") {
+                    pill(contact.muted ? "Unmute" : "Mute", symbol: contact.muted ? "bell" : "bell.slash") {
                         Task { await model.setMuted(contact, muted: !contact.muted) }
                     }
-                    Button("Favorite") {
+                    pill(contact.favorite ? "Favorited" : "Favorite", symbol: contact.favorite ? "star.fill" : "star") {
                         Task { await model.setFavorite(contact) }
                     }
                 }
             }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Theme.accent)
+            .padding(.top, 2)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func pill(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Theme.accent.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func holdButton(size: CGFloat) -> some View {
         ZStack {
             Circle()
-                .stroke(Theme.accent.opacity(holding ? 0.7 : 0.22), lineWidth: holding ? 6 : 3)
-                .frame(width: size + 28, height: size + 28)
+                .fill(Theme.accent.opacity(holding ? 0.18 : 0.06))
+                .frame(width: size + 36, height: size + 36)
+            Circle()
+                .stroke(Theme.accent.opacity(holding ? 0.8 : 0.28), lineWidth: holding ? 6 : 3)
+                .frame(width: size + 20, height: size + 20)
             Circle()
                 .fill(holding ? Theme.accent : Theme.card)
+                .overlay(Circle().stroke(Color.white.opacity(holding ? 0 : 0.08), lineWidth: 1))
                 .frame(width: size, height: size)
             VStack(spacing: 8) {
                 Image(systemName: holding ? "waveform" : "mic.fill")
-                    .font(.system(size: size * 0.22, weight: .bold))
+                    .font(.system(size: size * 0.24, weight: .bold))
                 Text(holding ? durationText : "HOLD TO TALK")
                     .font(.caption.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .foregroundStyle(holding ? .black : .white)
         }
+        .frame(width: size + 36, height: size + 36)
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -312,6 +404,7 @@ struct HomeView: View {
         .accessibilityLabel(holding ? "Release to send" : "Hold to talk")
         .opacity(model.selectedContact == nil ? 0.4 : 1)
         .disabled(model.selectedContact == nil)
+        .animation(.easeOut(duration: 0.15), value: holding)
     }
 
     private var statusLine: some View {
@@ -328,11 +421,13 @@ struct HomeView: View {
                 Text("Walkie clip ready")
                     .foregroundStyle(Theme.warning)
             } else {
-                Text("Release to send")
+                Text("Hold the button, release to send")
                     .foregroundStyle(Theme.muted)
             }
         }
         .font(.subheadline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
         .frame(height: 28)
     }
 
@@ -373,5 +468,21 @@ struct HomeView: View {
     private func initials(for contact: Contact) -> String {
         let letters = contact.displayName.split(separator: " ").prefix(2).compactMap(\.first)
         return letters.isEmpty ? "?" : String(letters).uppercased()
+    }
+}
+
+/// Shared dark background with a soft accent glow at the top.
+struct AppBackground: View {
+    var body: some View {
+        ZStack {
+            Theme.background
+            RadialGradient(
+                colors: [Theme.accent.opacity(0.10), .clear],
+                center: .top,
+                startRadius: 0,
+                endRadius: 420
+            )
+        }
+        .ignoresSafeArea()
     }
 }

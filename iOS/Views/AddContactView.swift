@@ -14,14 +14,18 @@ struct AddContactView: View {
                 Section("Invite by number") {
                     TextField("Phone number", text: $typed)
                         .keyboardType(.phonePad)
-                    Button("Send invite") {
+                    Button {
                         Task {
                             if await model.sendInvite(phone: typed) {
                                 typed = ""
                             }
                         }
+                    } label: {
+                        Label("Send invite", systemImage: "paperplane.fill")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(typed.isEmpty ? Theme.muted : Theme.accent)
                     }
-                    .disabled(model.isBusy)
+                    .disabled(model.isBusy || typed.isEmpty)
                     Text("They must Accept before you can talk. After sending, Messages opens so you can text them the App Store link.")
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
@@ -35,13 +39,27 @@ struct AddContactView: View {
                         Button {
                             Task { _ = await model.sendInvite(phone: contact.phone, contactName: contact.name) }
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(contact.name).foregroundStyle(.white)
-                                Text(PhoneNumber.pretty(contact.phone))
-                                    .font(.caption)
-                                    .foregroundStyle(Theme.muted)
+                            HStack(spacing: 12) {
+                                Circle()
+                                    .fill(Theme.accent.opacity(0.18))
+                                    .frame(width: 36, height: 36)
+                                    .overlay(
+                                        Text(String(contact.name.prefix(1)).uppercased())
+                                            .font(.subheadline.weight(.bold))
+                                            .foregroundStyle(Theme.accent)
+                                    )
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(contact.name).foregroundStyle(.white)
+                                    Text(PhoneNumber.pretty(contact.phone))
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                Spacer()
+                                Image(systemName: "person.crop.circle.badge.plus")
+                                    .foregroundStyle(Theme.accent)
                             }
                         }
+                        .disabled(model.isBusy)
                     }
                 }
             }

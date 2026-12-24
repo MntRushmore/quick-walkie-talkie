@@ -6,56 +6,94 @@ struct TalkView: View {
     @State private var holding = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(contact.displayName)
-                .font(.headline)
-                .lineLimit(1)
-            Text(statusText)
-                .font(.caption2)
-                .foregroundStyle(holding ? Theme.accent : Theme.muted)
+        GeometryReader { geo in
+            let compact = geo.size.height < 170
+            let buttonSize = max(56, min(compact ? 72 : 92, geo.size.width * 0.5, geo.size.height - (compact ? 78 : 92)))
+            ScrollView {
+                VStack(spacing: compact ? 4 : 6) {
+                    Text(contact.displayName)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(statusText)
+                        .font(.caption2)
+                        .foregroundStyle(holding ? Theme.accent : Theme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
 
-            waveform
-
-            ZStack {
-                Circle()
-                    .fill(holding ? Theme.accent : Theme.card)
-                    .frame(width: 108, height: 108)
-                VStack(spacing: 2) {
-                    Image(systemName: holding ? "waveform" : "mic.fill")
-                        .font(.title3.weight(.bold))
-                    Text(holding ? "LIVE" : "HOLD")
-                        .font(.caption2.weight(.bold))
-                }
-                .foregroundStyle(holding ? .black : .white)
-            }
-            .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        guard !holding else { return }
-                        holding = true
-                        Task { await model.startTalk(to: contact) }
+                    if holding || model.audio.isPlaying {
+                        waveform
                     }
-                    .onEnded { _ in
-                        holding = false
-                        Task { await model.finishTalk(to: contact) }
-                    }
-            )
 
-            NavigationLink("History", value: AppRoute.history(contact))
-                .font(.caption2)
-            HStack {
-                Button(contact.muted ? "Unmute" : "Mute") {
-                    Task { await model.setMuted(contact, muted: !contact.muted) }
+                    holdButton(size: buttonSize)
+
+                    HStack(spacing: 6) {
+                        NavigationLink(value: AppRoute.history(contact)) {
+                            Label("History", systemImage: "clock.arrow.circlepath")
+                                .font(.caption2)
+                                .lineLimit(1)
+                        }
+                        .tint(Theme.accent)
+                        Button {
+                            Task { await model.setMuted(contact, muted: !contact.muted) }
+                        } label: {
+                            Image(systemName: contact.muted ? "bell" : "bell.slash")
+                        }
+                        .accessibilityLabel(contact.muted ? "Unmute" : "Mute")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+
+                    HStack(spacing: 6) {
+                        Button("Remove") { Task { await model.remove(contact) } }
+                        Button("Block") { Task { await model.block(contact) } }
+                            .tint(Theme.danger)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .font(.caption2)
                 }
-                Button("Remove") { Task { await model.remove(contact) } }
-                Button("Block") { Task { await model.block(contact) } }
-                    .tint(Theme.danger)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 6)
             }
-            .font(.caption2)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .navigationTitle("Talk")
         .onAppear { model.selectContact(contact.id) }
+    }
+
+    private func holdButton(size: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .stroke(Theme.accent.opacity(holding ? 0.7 : 0.25), lineWidth: holding ? 4 : 2)
+                .frame(width: size + 8, height: size + 8)
+            Circle()
+                .fill(holding ? Theme.accent : Theme.card)
+                .frame(width: size, height: size)
+            VStack(spacing: 2) {
+                Image(systemName: holding ? "waveform" : "mic.fill")
+                    .font(.system(size: size * 0.26, weight: .bold))
+                Text(holding ? "LIVE" : "HOLD")
+                    .font(.caption2.weight(.bold))
+            }
+            .foregroundStyle(holding ? .black : .white)
+        }
+        .frame(width: size + 10, height: size + 10)
+        .contentShape(Circle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard !holding else { return }
+                    holding = true
+                    Task { await model.startTalk(to: contact) }
+                }
+                .onEnded { _ in
+                    holding = false
+                    Task { await model.finishTalk(to: contact) }
+                }
+        )
+        .accessibilityLabel(holding ? "Release to send" : "Hold to talk")
     }
 
     private var statusText: String {
@@ -72,10 +110,9 @@ struct TalkView: View {
             ForEach(Array(model.audio.levels.enumerated()), id: \.offset) { _, level in
                 Capsule()
                     .fill(Theme.accent)
-                    .frame(width: 4, height: 10 + level * 22)
+                    .frame(width: 3, height: 6 + level * 14)
             }
         }
-        .frame(height: 34)
-        .opacity(holding || model.audio.isPlaying ? 1 : 0.35)
+        .frame(height: 22)
     }
 }
