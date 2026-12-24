@@ -11,45 +11,46 @@ struct PhoneKeypadView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let compact = geo.size.height < 170
-            let keyHeight: CGFloat = compact ? 22 : 26
-            ScrollView {
-                VStack(spacing: compact ? 3 : 5) {
-                    HStack {
-                        Text(title)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(value.isEmpty ? "—" : value)
-                            .font(.headline.monospacedDigit())
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                    }
-                    .padding(.horizontal, 4)
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
-                        ForEach(keys, id: \.self) { key in
-                            Button {
-                                tap(key)
-                            } label: {
-                                Text(key)
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity, minHeight: keyHeight)
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-
-                    Button(confirmTitle, action: onConfirm)
-                        .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
-                        .foregroundStyle(.black)
+            let compact = geo.size.height < 175
+            let spacing: CGFloat = compact ? 3 : 4
+            // Fit the header, four key rows and the confirm button into the visible height.
+            let keyHeight = max(18, min(compact ? 24 : 28, (geo.size.height - 22 - 30 - spacing * 6) / 4))
+            VStack(spacing: spacing) {
+                HStack {
+                    Text(title)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(value.isEmpty ? "—" : value)
+                        .font(.headline.monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
-                .padding(.horizontal, 2)
-                .padding(.bottom, 4)
+                .padding(.horizontal, 4)
+                .frame(height: 20)
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: spacing) {
+                    ForEach(keys, id: \.self) { key in
+                        Button {
+                            tap(key)
+                        } label: {
+                            Text(key)
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: keyHeight, maxHeight: keyHeight)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+
+                Button(confirmTitle, action: onConfirm)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .tint(Theme.accent)
+                    .foregroundStyle(.black)
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .padding(.horizontal, 2)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
         .focusable()
     }

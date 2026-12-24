@@ -8,13 +8,13 @@ struct AuthView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     ZStack {
                         Circle()
                             .fill(Theme.accent.opacity(0.14))
-                            .frame(width: 40, height: 40)
+                            .frame(width: 32, height: 32)
                         Image(systemName: "mic.fill")
-                            .font(.headline.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(Theme.accent)
                     }
                     Text("Quick Walkie Talkie")
@@ -33,7 +33,7 @@ struct AuthView: View {
                         Task { await handleApple(result) }
                     }
                     .signInWithAppleButtonStyle(.white)
-                    .frame(height: 40)
+                    .frame(height: 38)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .padding(.top, 2)
 
@@ -45,9 +45,10 @@ struct AuthView: View {
                             .font(.body.weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: 24)
                     }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
                     .tint(Theme.accent)
                     .foregroundStyle(.black)
                 }
