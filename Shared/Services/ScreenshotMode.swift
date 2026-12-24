@@ -18,7 +18,7 @@ enum ScreenshotMode {
 
     static func prepare(_ model: AppModel) async {
         guard let screen else { return }
-        if screen == "signin" {
+        if screen == "signin" || screen == "phone" {
             KeychainStore.clear()
             model.api.token = nil
             model.user = nil
